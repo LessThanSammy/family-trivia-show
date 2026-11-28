@@ -7,14 +7,29 @@ interface Props {
   children: React.ReactNode;
 }
 
-const SNOWFLAKES = Array.from({ length: 18 }, (_, i) => ({
-  left: `${(i * 19) % 100}%`,
+const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+  left: `${(i * 19 + 4) % 96}%`,
   duration: `${8 + (i % 6) * 2}s`,
   delay: `${(i % 5) * -1.8}s`,
-  size: `${5 + (i % 4) * 2}px`,
+  size: `${6 + (i % 4) * 2}px`,
+  leaf: ['🍂', '🍁', '🍃'][i % 3],
+  color: ['#e85d4a', '#f2b705', '#10b981', '#0284c7', '#db2777'][i % 5],
 }));
 
+function formatBg(val?: string): string | undefined {
+  if (!val) return undefined;
+  if (val.startsWith('http') || val.startsWith('data:image')) {
+    return `linear-gradient(rgba(10, 18, 15, 0.56), rgba(10, 18, 15, 0.64)), url("${val}") center/cover no-repeat`;
+  }
+  return val;
+}
+
 export const ThemeStage: React.FC<Props> = ({ theme, backgroundOverride, children }) => {
+  const resolvedBg =
+    formatBg(backgroundOverride) ??
+    formatBg(theme.backgroundImageUrl) ??
+    theme.bgPrimary;
+
   const customStyle: React.CSSProperties = {
     ['--bg-primary' as string]: theme.bgPrimary,
     ['--bg-surface' as string]: theme.bgSurface,
@@ -24,7 +39,7 @@ export const ThemeStage: React.FC<Props> = ({ theme, backgroundOverride, childre
     ['--accent' as string]: theme.accent,
     ['--accent-secondary' as string]: theme.accentSecondary,
     ['--font-display' as string]: theme.fontDisplay,
-    background: backgroundOverride || theme.bgPrimary,
+    background: resolvedBg,
   };
 
   return (
@@ -32,16 +47,56 @@ export const ThemeStage: React.FC<Props> = ({ theme, backgroundOverride, childre
       <div className="stage-backdrop" />
       {theme.backgroundStyle === 'snow' && (
         <div className="snow-layer" aria-hidden="true">
-          {SNOWFLAKES.map((flake, idx) => (
+          {PARTICLES.map((p, idx) => (
             <span
               key={idx}
               className="snowflake"
               style={{
-                left: flake.left,
-                width: flake.size,
-                height: flake.size,
-                animationDuration: flake.duration,
-                animationDelay: flake.delay,
+                left: p.left,
+                width: p.size,
+                height: p.size,
+                animationDuration: p.duration,
+                animationDelay: p.delay,
+              }}
+            />
+          ))}
+        </div>
+      )}
+      {theme.backgroundStyle === 'leaves' && (
+        <div className="snow-layer" aria-hidden="true">
+          {PARTICLES.slice(0, 12).map((p, idx) => (
+            <span
+              key={idx}
+              className="snowflake"
+              style={{
+                left: p.left,
+                width: 'auto',
+                height: 'auto',
+                background: 'transparent',
+                fontSize: '1.15rem',
+                animationDuration: p.duration,
+                animationDelay: p.delay,
+              }}
+            >
+              {p.leaf}
+            </span>
+          ))}
+        </div>
+      )}
+      {theme.backgroundStyle === 'confetti' && (
+        <div className="snow-layer" aria-hidden="true">
+          {PARTICLES.map((p, idx) => (
+            <span
+              key={idx}
+              className="snowflake"
+              style={{
+                left: p.left,
+                width: '8px',
+                height: '12px',
+                borderRadius: '2px',
+                background: p.color,
+                animationDuration: p.duration,
+                animationDelay: p.delay,
               }}
             />
           ))}

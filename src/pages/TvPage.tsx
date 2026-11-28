@@ -108,7 +108,15 @@ export const TvPage: React.FC = () => {
         {/* Top Bar */}
         <header className="tv-topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: '2.1rem' }}>{theme.logoEmoji}</span>
+            {theme.logoImageUrl ? (
+              <img
+                src={theme.logoImageUrl}
+                alt="Show logo"
+                style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'cover', border: '2px solid rgba(255,255,255,0.25)' }}
+              />
+            ) : (
+              <span style={{ fontSize: '2.1rem' }}>{theme.logoEmoji}</span>
+            )}
             <div>
               <h1 style={{ margin: 0, fontSize: 'clamp(1.3rem, 2.5vw, 1.9rem)' }}>
                 {theme.showTitle}

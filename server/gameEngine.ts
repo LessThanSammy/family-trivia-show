@@ -12,9 +12,11 @@ import {
   type RoomSettings,
   type SoundEffectId,
   type Team,
+  type ThemeConfig,
 } from '../shared/types.js';
-import { buildAvailableColors, DEFAULT_THEME_ID, STARTER_THEMES } from '../shared/themes.js';
+import { buildAvailableColors, DEFAULT_THEME_ID } from '../shared/themes.js';
 import { SAMPLE_CHRISTMAS_DECK } from './sampleDeck.js';
+import { ThemeStore } from './themeStore.js';
 
 export interface InternalRoom {
   roomCode: string;
@@ -40,6 +42,7 @@ const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export class GameEngine {
   private rooms = new Map<string, InternalRoom>();
+  public themeStore = new ThemeStore();
   private onBroadcast: (roomCode: string) => void;
   private onRoomEvent: (roomCode: string, event: string, payload?: unknown) => void;
   private tickInterval: NodeJS.Timeout;
@@ -72,12 +75,13 @@ export class GameEngine {
 
   createRoom(hostSocketId: string, themeId = DEFAULT_THEME_ID): InternalRoom {
     const roomCode = this.generateCode();
+    const resolvedTheme = this.themeStore.getTheme(themeId);
     const room: InternalRoom = {
       roomCode,
       hostSocketId,
       phase: 'lobby',
       settings: {
-        themeId: STARTER_THEMES[themeId] ? themeId : DEFAULT_THEME_ID,
+        themeId: resolvedTheme.id,
         scoreboardEveryNRounds: 3,
         autoRevealWhenAllIn: true,
         enableSpeedBonus: true,
@@ -120,6 +124,24 @@ export class GameEngine {
     return room;
   }
 
+  saveAndApplyTheme(roomCode: string, theme: ThemeConfig): ThemeConfig | undefined {
+    const room = this.getRoom(roomCode);
+    if (!room) return undefined;
+    const saved = this.themeStore.saveTheme(theme);
+    room.settings.themeId = saved.id;
+    room.settings.customThemeColors = undefined;
+    return saved;
+  }
+
+  setQuestionBackground(roomCode: string, questionId: string, background: string): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room) return false;
+    const q = room.questions.find((x) => x.id === questionId);
+    if (!q) return false;
+    q.questionBackground = background.trim() || undefined;
+    return true;
+  }
+
   getTakenAnimals(room: InternalRoom): Record<string, string> {
     const taken: Record<string, string> = {};
     for (const team of room.teams.values()) {
@@ -137,7 +159,7 @@ export class GameEngine {
   }
 
   getAvailableColors(room: InternalRoom): string[] {
-    const theme = STARTER_THEMES[room.settings.themeId] ?? STARTER_THEMES[DEFAULT_THEME_ID];
+    const theme = this.themeStore.getTheme(room.settings.themeId);
     const base =
       room.settings.customThemeColors && room.settings.customThemeColors.length > 0
         ? room.settings.customThemeColors
@@ -725,7 +747,7 @@ export class GameEngine {
       roomCode: room.roomCode,
       phase: room.phase,
       settings: room.settings,
-      theme: STARTER_THEMES[room.settings.themeId] ?? STARTER_THEMES[DEFAULT_THEME_ID],
+      theme: this.themeStore.getTheme(room.settings.themeId),
       teams,
       takenAnimals: this.getTakenAnimals(room),
       takenColors: this.getTakenColors(room),
@@ -752,6 +774,13 @@ export class GameEngine {
         (a, b) => a.elapsedMs - b.elapsedMs
       ),
       wagers: Object.fromEntries(room.wagers.entries()),
+      savedThemes: this.themeStore.listThemes(),
+      allQuestions: room.questions.map((q) => ({
+        id: q.id,
+        round: q.round,
+        question: q.question,
+        questionBackground: q.questionBackground,
+      })),
     };
   }
 }

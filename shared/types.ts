@@ -89,6 +89,8 @@ export interface ThemeConfig {
   showTitle: string;
   subtitle: string;
   logoEmoji: string;
+  logoImageUrl?: string;
+  backgroundImageUrl?: string;
   bgPrimary: string;
   bgSurface: string;
   bgCard: string;
@@ -99,6 +101,7 @@ export interface ThemeConfig {
   fontDisplay: string;
   backgroundStyle: 'snow' | 'leaves' | 'confetti' | 'warm-studio';
   teamColors: string[];
+  isCustom?: boolean;
 }
 
 export interface Team {
@@ -197,6 +200,8 @@ export interface HostRoomState extends PublicRoomState {
   hostQuestion: Question | null;
   hostSubmissions: AnswerSubmission[];
   wagers: Record<string, number>;
+  savedThemes: ThemeConfig[];
+  allQuestions: Array<{ id: string; round: number; question: string; questionBackground?: string }>;
 }
 
 export const ANIMALS: Array<{ id: AnimalType; label: string; themeOnly?: string }> = [

@@ -38,6 +38,88 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, app: 'family-trivia-show' });
 });
 
+app.get('/api/themes', (_req, res) => {
+  res.json(engine.themeStore.listThemes());
+});
+
+const CURATED_MEDIA: Array<{ title: string; url: string; tags: string; kind: 'photo' | 'gif' }> = [
+  {
+    title: 'Snowy Christmas Tree Lights',
+    url: 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=900&q=75',
+    tags: 'christmas snow tree lights holiday winter',
+    kind: 'photo',
+  },
+  {
+    title: 'Cozy Holiday Fireplace',
+    url: 'https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=900&q=75',
+    tags: 'christmas fireplace cozy red ornaments',
+    kind: 'photo',
+  },
+  {
+    title: 'Autumn Leaves & Pumpkins',
+    url: 'https://images.unsplash.com/photo-1507041957456-9c397ce39c97?auto=format&fit=crop&w=900&q=75',
+    tags: 'thanksgiving autumn fall leaves pumpkin harvest',
+    kind: 'photo',
+  },
+  {
+    title: 'Birthday Balloons Celebration',
+    url: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=900&q=75',
+    tags: 'birthday party balloons confetti cake celebration',
+    kind: 'photo',
+  },
+  {
+    title: 'Festive Fireworks Night',
+    url: 'https://images.unsplash.com/photo-1467810563316-b5476525c0f9?auto=format&fit=crop&w=900&q=75',
+    tags: 'fireworks celebration party new year birthday',
+    kind: 'photo',
+  },
+  {
+    title: 'Game Show Stage Lights',
+    url: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=900&q=75',
+    tags: 'trivia game show stage lights spotlight classic',
+    kind: 'photo',
+  },
+];
+
+app.get('/api/media/search', async (req, res) => {
+  const q = String(req.query.q ?? '').trim().toLowerCase();
+  const kind = String(req.query.kind ?? 'all');
+  const results = CURATED_MEDIA.filter(
+    (m) =>
+      (kind === 'all' || m.kind === kind) &&
+      (!q || m.title.toLowerCase().includes(q) || m.tags.includes(q))
+  );
+
+  // Also query Wikimedia Commons (free, safe, no API key required) when a search query is entered
+  if (q && kind !== 'gif') {
+    try {
+      const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`;
+      const resp = await fetch(apiUrl, { signal: AbortSignal.timeout(4000) });
+      if (resp.ok) {
+        const data = (await resp.json()) as {
+          query?: { pages?: Record<string, { title?: string; imageinfo?: Array<{ thumburl?: string; url?: string }> }> };
+        };
+        const pages = Object.values(data.query?.pages ?? {});
+        for (const p of pages) {
+          const url = p.imageinfo?.[0]?.thumburl ?? p.imageinfo?.[0]?.url;
+          if (url && /\.(jpg|jpeg|png|gif|webp)/i.test(url)) {
+            results.push({
+              title: (p.title ?? 'Photo').replace(/^File:/, '').replace(/\.[^.]+$/, ''),
+              url,
+              tags: q,
+              kind: url.toLowerCase().endsWith('.gif') ? 'gif' : 'photo',
+            });
+          }
+        }
+      }
+    } catch {
+      // Fallback to curated results if offline
+    }
+  }
+
+  res.json({ results: results.slice(0, 12) });
+});
+
 app.get('/api/rooms/:code', (req, res) => {
   const room = engine.getRoom(req.params.code);
   if (!room) {
@@ -306,6 +388,20 @@ io.on('connection', (socket) => {
       }
     }
   );
+
+  socket.on('save_theme', (payload: { roomCode: string; theme: unknown }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.saveAndApplyTheme(code, payload.theme as never)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on('set_question_background', (payload: { roomCode: string; questionId: string; background: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.setQuestionBackground(code, payload.questionId, payload.background)) {
+      broadcastRoom(code);
+    }
+  });
 
   socket.on('disconnect', () => {
     const code = engine.handleDisconnect(socket.id);

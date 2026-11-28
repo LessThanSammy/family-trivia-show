@@ -18,6 +18,7 @@ import {
 import { createGameSocket } from '../lib/socket.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
+import { ThemeStudio } from '../components/ThemeStudio.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../../shared/themes.js';
 import { SOUNDBOARD_ITEMS, type HostRoomState } from '../../shared/types.js';
 import type { Socket } from 'socket.io-client';
@@ -285,6 +286,21 @@ export const HostPage: React.FC = () => {
               </button>
             </div>
           </section>
+        )}
+
+        {state.phase === 'lobby' && (
+          <ThemeStudio
+            activeTheme={state.theme}
+            savedThemes={state.savedThemes}
+            allQuestions={state.allQuestions}
+            onSelectTheme={(themeId) =>
+              emit('update_settings', { settings: { themeId, customThemeColors: undefined } })
+            }
+            onSaveTheme={(theme) => emit('save_theme', { theme })}
+            onSetQuestionBackground={(questionId, background) =>
+              emit('set_question_background', { questionId, background })
+            }
+          />
         )}
 
         {/* WAGER PHASE HOST CONTROLS */}
