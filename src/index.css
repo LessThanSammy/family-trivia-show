@@ -164,8 +164,9 @@ textarea {
   padding: 12px 14px;
   border-radius: var(--radius-sm);
   border: 2px solid #d8cfc2;
-  background: #fff;
-  color: var(--text-primary);
+  background: #ffffff;
+  color: #1c2420;
+  color-scheme: light;
   font-size: 1rem;
   font-weight: 600;
   outline: none;
