@@ -95,6 +95,27 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
             <ellipse cx="50" cy="84" rx="13" ry="12" fill="#fbe5b6" />
           </>
         );
+      case 'reindeer':
+        return (
+          <>
+            <ellipse cx="50" cy="82" rx="22" ry="17" fill="#8d5524" stroke="#18181b" strokeWidth="2" />
+            <ellipse cx="50" cy="84" rx="13" ry="12" fill="#f5e6d3" />
+          </>
+        );
+      case 'turkey':
+        return (
+          <>
+            {/* Fanned autumn tail feathers behind body */}
+            <ellipse cx="26" cy="54" rx="9" ry="20" transform="rotate(-38 26 54)" fill="#c8342b" stroke="#18181b" strokeWidth="1.8" />
+            <ellipse cx="38" cy="46" rx="9" ry="22" transform="rotate(-18 38 46)" fill="#d97706" stroke="#18181b" strokeWidth="1.8" />
+            <ellipse cx="50" cy="43" rx="9" ry="23" fill="#eab308" stroke="#18181b" strokeWidth="1.8" />
+            <ellipse cx="62" cy="46" rx="9" ry="22" transform="rotate(18 62 46)" fill="#d97706" stroke="#18181b" strokeWidth="1.8" />
+            <ellipse cx="74" cy="54" rx="9" ry="20" transform="rotate(38 74 54)" fill="#c8342b" stroke="#18181b" strokeWidth="1.8" />
+            {/* Plump brown turkey body */}
+            <ellipse cx="50" cy="80" rx="23" ry="18" fill="#7c4a24" stroke="#18181b" strokeWidth="2" />
+            <ellipse cx="50" cy="83" rx="13" ry="12" fill="#b07543" />
+          </>
+        );
       default:
         // Bear (broad sturdy shoulders)
         return (
@@ -298,6 +319,27 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
             <ellipse cx="50" cy="54" rx="11" ry="8" fill="#fdf0d2" />
           </>
         );
+      case 'reindeer':
+        return (
+          <>
+            {/* Branching antlers */}
+            <path d="M36 30 L28 11 M28 18 L21 15 M31 22 L38 14" fill="none" stroke="#4a2c11" strokeWidth="3.2" strokeLinecap="round" />
+            <path d="M64 30 L72 11 M72 18 L79 15 M69 22 L62 14" fill="none" stroke="#4a2c11" strokeWidth="3.2" strokeLinecap="round" />
+            {/* Side ears */}
+            <ellipse cx="26" cy="36" rx="7" ry="4" transform="rotate(-22 26 36)" fill="#8d5524" stroke="#18181b" strokeWidth="1.8" />
+            <ellipse cx="74" cy="36" rx="7" ry="4" transform="rotate(22 74 36)" fill="#8d5524" stroke="#18181b" strokeWidth="1.8" />
+            <ellipse cx="50" cy="48" rx="20" ry="19" fill="#8d5524" stroke="#18181b" strokeWidth="2" />
+            <ellipse cx="50" cy="54" rx="11" ry="8" fill="#f5e6d3" />
+          </>
+        );
+      case 'turkey':
+        return (
+          <>
+            <ellipse cx="50" cy="48" rx="18" ry="17" fill="#7c4a24" stroke="#18181b" strokeWidth="2" />
+            {/* Red turkey snood/wattle */}
+            <path d="M53 52 Q59 57 55 64 Q51 64 51 56 Z" fill="#dc2626" stroke="#18181b" strokeWidth="1.2" />
+          </>
+        );
       default:
         // Bear
         return (
@@ -355,6 +397,13 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
             <path d={`M${leftEyeX - 5} ${eyeY - 6} L${leftEyeX + 4} ${eyeY - 4}`} stroke="#18181b" strokeWidth="2.2" strokeLinecap="round" />
             <path d={`M${rightEyeX - 4} ${eyeY - 5} L${rightEyeX + 5} ${eyeY - 8}`} stroke="#18181b" strokeWidth="2.2" strokeLinecap="round" />
           </>
+        ) : exp === 'mad' ? (
+          <>
+            <circle cx={leftEyeX} cy={eyeY + 1} r="3.4" fill={pupilFill} />
+            <circle cx={rightEyeX} cy={eyeY + 1} r="3.4" fill={pupilFill} />
+            <path d={`M${leftEyeX - 5} ${eyeY - 6} L${leftEyeX + 5} ${eyeY - 2}`} stroke="#18181b" strokeWidth="2.8" strokeLinecap="round" />
+            <path d={`M${rightEyeX + 5} ${eyeY - 6} L${rightEyeX - 5} ${eyeY - 2}`} stroke="#18181b" strokeWidth="2.8" strokeLinecap="round" />
+          </>
         ) : (
           // nervous
           <>
@@ -365,8 +414,10 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
         )}
 
         {/* Nose / Beak */}
-        {a === 'owl' || a === 'penguin' ? (
+        {a === 'owl' || a === 'penguin' || a === 'turkey' ? (
           <polygon points="45,48 55,48 50,55" fill="#f59e0b" stroke="#18181b" strokeWidth="1.4" strokeLinejoin="round" />
+        ) : a === 'reindeer' ? (
+          <circle cx="50" cy={noseY} r="5.2" fill="#dc2626" stroke="#18181b" strokeWidth="1.4" />
         ) : a === 'frog' ? (
           <>
             <circle cx="46" cy={noseY} r="1.4" fill="#18181b" />
@@ -383,6 +434,8 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
           <path d={`M41 ${mouthY - 1} Q50 ${mouthY + 10} 59 ${mouthY - 1} Z`} fill="#c8342b" stroke="#18181b" strokeWidth="1.6" />
         ) : exp === 'shocked' ? (
           <circle cx="50" cy={mouthY + 2} r="4.2" fill="#18181b" />
+        ) : exp === 'mad' ? (
+          <path d={`M42 ${mouthY + 4} Q50 ${mouthY - 3} 58 ${mouthY + 4}`} fill="none" stroke="#18181b" strokeWidth="2.5" strokeLinecap="round" />
         ) : exp === 'thinking' ? (
           <path d={`M45 ${mouthY + 1} Q50 ${mouthY} 56 ${mouthY + 2}`} fill="none" stroke="#18181b" strokeWidth="2.2" strokeLinecap="round" />
         ) : exp === 'nervous' ? (
@@ -436,9 +489,9 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
       case 'bow':
         return (
           <g transform="translate(65, 25) rotate(18)">
-            <polygon points="0,0 -10,-6 -10,6" fill="#ec4899" stroke="#18181b" strokeWidth="1.5" />
-            <polygon points="0,0 10,-6 10,6" fill="#ec4899" stroke="#18181b" strokeWidth="1.5" />
-            <circle cx="0" cy="0" r="3" fill="#fbcfe8" stroke="#18181b" strokeWidth="1.2" />
+            <polygon points="0,0 -10,-6 -10,6" fill={accent} stroke="#18181b" strokeWidth="1.5" />
+            <polygon points="0,0 10,-6 10,6" fill={accent} stroke="#18181b" strokeWidth="1.5" />
+            <circle cx="0" cy="0" r="3" fill="#ffffff" stroke="#18181b" strokeWidth="1.2" />
           </g>
         );
       case 'headphones':

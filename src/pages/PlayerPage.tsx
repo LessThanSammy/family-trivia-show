@@ -8,8 +8,8 @@ import { AnimalAvatar } from '../components/AnimalAvatar.js';
 import { ConfettiBurst } from '../components/ConfettiBurst.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../../shared/themes.js';
 import {
-  ANIMALS,
   EXPRESSIONS,
+  getAnimalsForTheme,
   type AvatarConfig,
   type ExpressionType,
   type PublicRoomState,
@@ -26,11 +26,11 @@ export const PlayerPage: React.FC = () => {
   const [codeInput, setCodeInput] = useState(paramCode.toUpperCase());
   const [teamName, setTeamName] = useState('');
   const [avatar, setAvatar] = useState<AvatarConfig>({
-    animal: 'fox',
+    animal: 'reindeer',
     accessory: 'santa_hat',
-    clothing: 'scarf',
+    clothing: 'hoodie',
     expression: 'happy',
-    accentColor: '#c8342b',
+    accentColor: '#15803d',
   });
 
   const [roomState, setRoomState] = useState<PublicRoomState | null>(null);
@@ -71,11 +71,27 @@ export const PlayerPage: React.FC = () => {
 
   useEffect(() => {
     if (myTeam || !roomState) return;
-    if (roomState.takenAnimals[avatar.animal]) {
-      const nextFree = ANIMALS.find((a) => !roomState.takenAnimals[a.id]);
-      if (nextFree) setAvatar((prev) => ({ ...prev, animal: nextFree.id }));
+    const validAnimals = getAnimalsForTheme(roomState.settings.themeId);
+    const animalInvalid =
+      !validAnimals.some((a) => a.id === avatar.animal) ||
+      Boolean(roomState.takenAnimals[avatar.animal]);
+    const colorInvalid =
+      !roomState.availableColors.some(
+        (c) => c.toLowerCase() === avatar.accentColor.toLowerCase()
+      ) || Boolean(roomState.takenColors[avatar.accentColor.toLowerCase()]);
+
+    if (animalInvalid || colorInvalid) {
+      const nextAnimal = animalInvalid
+        ? validAnimals.find((a) => !roomState.takenAnimals[a.id])?.id ?? avatar.animal
+        : avatar.animal;
+      const nextColor = colorInvalid
+        ? roomState.availableColors.find((c) => !roomState.takenColors[c.toLowerCase()]) ??
+          roomState.availableColors[0] ??
+          avatar.accentColor
+        : avatar.accentColor;
+      setAvatar((prev) => ({ ...prev, animal: nextAnimal, accentColor: nextColor }));
     }
-  }, [roomState, avatar.animal, myTeam]);
+  }, [roomState, avatar.animal, avatar.accentColor, myTeam]);
 
   useEffect(() => {
     setShortInput('');
@@ -215,7 +231,10 @@ export const PlayerPage: React.FC = () => {
             <AvatarBuilder
               value={avatar}
               onChange={setAvatar}
+              themeId={roomState?.settings.themeId ?? DEFAULT_THEME_ID}
+              availableColors={roomState?.availableColors ?? theme.teamColors}
               takenAnimals={roomState?.takenAnimals ?? {}}
+              takenColors={roomState?.takenColors ?? {}}
             />
 
             <button type="submit" className="btn btn-primary btn-lg" id="btn-join-team">

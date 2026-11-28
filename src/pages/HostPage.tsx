@@ -199,11 +199,63 @@ export const HostPage: React.FC = () => {
                   key={t.id}
                   type="button"
                   className={`btn btn-sm ${state.settings.themeId === t.id ? 'btn-primary' : 'btn-light'}`}
-                  onClick={() => emit('update_settings', { settings: { themeId: t.id } })}
+                  onClick={() =>
+                    emit('update_settings', {
+                      settings: { themeId: t.id, customThemeColors: undefined },
+                    })
+                  }
                 >
                   {t.logoEmoji} {t.name}
                 </button>
               ))}
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.86rem', marginBottom: 6 }}>
+                Theme Team Colors (Unique per team — click a swatch to remove, or add one):
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                {(state.settings.customThemeColors ?? state.theme.teamColors).map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    title={`Remove ${hex}`}
+                    onClick={() => {
+                      const cur = state.settings.customThemeColors ?? state.theme.teamColors;
+                      if (cur.length <= 2) return;
+                      emit('update_settings', {
+                        settings: { customThemeColors: cur.filter((c) => c !== hex) },
+                      });
+                    }}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: '50%',
+                      background: hex,
+                      border: '2px solid #18181b',
+                      cursor: 'pointer',
+                    }}
+                  />
+                ))}
+                <label
+                  className="btn btn-light btn-sm"
+                  style={{ cursor: 'pointer', position: 'relative', overflow: 'hidden' }}
+                >
+                  + Add Color
+                  <input
+                    type="color"
+                    style={{ position: 'absolute', opacity: 0, inset: 0, cursor: 'pointer' }}
+                    onChange={(e) => {
+                      const cur = state.settings.customThemeColors ?? state.theme.teamColors;
+                      if (!cur.includes(e.target.value)) {
+                        emit('update_settings', {
+                          settings: { customThemeColors: [...cur, e.target.value] },
+                        });
+                      }
+                    }}
+                  />
+                </label>
+              </div>
             </div>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>

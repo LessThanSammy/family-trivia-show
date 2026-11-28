@@ -8,7 +8,9 @@ export type AnimalType =
   | 'penguin'
   | 'panda'
   | 'frog'
-  | 'lion';
+  | 'lion'
+  | 'reindeer'
+  | 'turkey';
 
 export type AccessoryType =
   | 'none'
@@ -33,7 +35,8 @@ export type ExpressionType =
   | 'shocked'
   | 'smug'
   | 'cheering'
-  | 'nervous';
+  | 'nervous'
+  | 'mad';
 
 export interface AvatarConfig {
   animal: AnimalType;
@@ -96,6 +99,7 @@ export interface ThemeConfig {
   accentSecondary: string;
   fontDisplay: string;
   backgroundStyle: 'snow' | 'leaves' | 'confetti' | 'warm-studio';
+  teamColors: string[];
 }
 
 export interface Team {
@@ -156,6 +160,7 @@ export interface RoomSettings {
   enableSpeedBonus: boolean;
   enableStreaks: boolean;
   chatEnabled: boolean;
+  customThemeColors?: string[];
 }
 
 export interface PublicRoomState {
@@ -165,13 +170,15 @@ export interface PublicRoomState {
   theme: ThemeConfig;
   teams: Team[];
   takenAnimals: Record<string, string>;
+  takenColors: Record<string, string>;
+  availableColors: string[];
   currentQuestionIndex: number;
   totalQuestions: number;
   currentQuestion: PublicQuestion | null;
   timerRemainingMs: number;
   timerTotalMs: number;
   timerPaused: boolean;
-  wagersLocked: string[]; // teamIds who locked in their final wager
+  wagersLocked: string[];
   submissions: Array<{
     teamId: string;
     teamName: string;
@@ -193,7 +200,9 @@ export interface HostRoomState extends PublicRoomState {
   wagers: Record<string, number>;
 }
 
-export const ANIMALS: Array<{ id: AnimalType; label: string }> = [
+export const ANIMALS: Array<{ id: AnimalType; label: string; themeOnly?: string }> = [
+  { id: 'reindeer', label: 'Reindeer', themeOnly: 'christmas' },
+  { id: 'turkey', label: 'Turkey', themeOnly: 'thanksgiving' },
   { id: 'fox', label: 'Fox' },
   { id: 'bear', label: 'Bear' },
   { id: 'cat', label: 'Cat' },
@@ -205,6 +214,10 @@ export const ANIMALS: Array<{ id: AnimalType; label: string }> = [
   { id: 'frog', label: 'Frog' },
   { id: 'lion', label: 'Lion' },
 ];
+
+export function getAnimalsForTheme(themeId: string) {
+  return ANIMALS.filter((a) => !a.themeOnly || a.themeOnly === themeId);
+}
 
 export const ACCESSORIES: Array<{ id: AccessoryType; label: string }> = [
   { id: 'none', label: 'None' },
@@ -232,6 +245,7 @@ export const EXPRESSIONS: Array<{ id: ExpressionType; label: string; emoji: stri
   { id: 'smug', label: 'Confident', emoji: '😎' },
   { id: 'cheering', label: 'Cheering', emoji: '🥳' },
   { id: 'nervous', label: 'Sweating', emoji: '😅' },
+  { id: 'mad', label: 'Mad', emoji: '😠' },
 ];
 
 export const SOUNDBOARD_ITEMS: Array<{ id: SoundEffectId; label: string; emoji: string }> = [

@@ -1,5 +1,5 @@
 import {
-  ANIMALS,
+  getAnimalsForTheme,
   type AnswerSubmission,
   type AvatarConfig,
   type ChatMessage,
@@ -13,7 +13,7 @@ import {
   type SoundEffectId,
   type Team,
 } from '../shared/types.js';
-import { DEFAULT_THEME_ID, STARTER_THEMES } from '../shared/themes.js';
+import { buildAvailableColors, DEFAULT_THEME_ID, STARTER_THEMES } from '../shared/themes.js';
 import { SAMPLE_CHRISTMAS_DECK } from './sampleDeck.js';
 
 export interface InternalRoom {
@@ -128,6 +128,23 @@ export class GameEngine {
     return taken;
   }
 
+  getTakenColors(room: InternalRoom): Record<string, string> {
+    const taken: Record<string, string> = {};
+    for (const team of room.teams.values()) {
+      taken[team.avatar.accentColor.toLowerCase()] = team.name;
+    }
+    return taken;
+  }
+
+  getAvailableColors(room: InternalRoom): string[] {
+    const theme = STARTER_THEMES[room.settings.themeId] ?? STARTER_THEMES[DEFAULT_THEME_ID];
+    const base =
+      room.settings.customThemeColors && room.settings.customThemeColors.length > 0
+        ? room.settings.customThemeColors
+        : theme.teamColors;
+    return buildAvailableColors(base, this.getTakenColors(room));
+  }
+
   joinTeam(
     roomCode: string,
     socketId: string,
@@ -154,6 +171,11 @@ export class GameEngine {
           error: `That animal is already claimed by "${other.name}"! Pick another animal.`,
         };
       }
+      if (other.avatar.accentColor.toLowerCase() === avatar.accentColor.toLowerCase()) {
+        return {
+          error: `That color is already claimed by "${other.name}"! Pick another color.`,
+        };
+      }
     }
 
     const id = `team_${Math.random().toString(36).slice(2, 9)}`;
@@ -175,8 +197,13 @@ export class GameEngine {
     if (!room) return { error: 'Room not found.' };
 
     const taken = new Set(Array.from(room.teams.values()).map((t) => t.avatar.animal));
-    const available = ANIMALS.filter((a) => !taken.has(a.id));
+    const available = getAnimalsForTheme(room.settings.themeId).filter((a) => !taken.has(a.id));
     if (available.length === 0) return { error: 'All animals are already taken!' };
+
+    const takenColors = this.getTakenColors(room);
+    const availableColors = this.getAvailableColors(room);
+    const freeColor =
+      availableColors.find((c) => !takenColors[c.toLowerCase()]) ?? availableColors[0] ?? '#d97706';
 
     const botNames = [
       'Snowball Squad',
@@ -198,7 +225,6 @@ export class GameEngine {
       'bow',
     ];
     const clothing: AvatarConfig['clothing'][] = ['scarf', 'sweater', 'hoodie', 'bowtie', 'cape'];
-    const colors = ['#d97706', '#0f766e', '#c8342b', '#2563eb', '#db2777'];
 
     const team: Team = {
       id: `bot_${Math.random().toString(36).slice(2, 8)}`,
@@ -208,7 +234,7 @@ export class GameEngine {
         accessory: accessories[room.teams.size % accessories.length],
         clothing: clothing[room.teams.size % clothing.length],
         expression: 'happy',
-        accentColor: colors[room.teams.size % colors.length],
+        accentColor: freeColor,
       },
       score: 0,
       streak: 0,
@@ -703,6 +729,8 @@ export class GameEngine {
       theme: STARTER_THEMES[room.settings.themeId] ?? STARTER_THEMES[DEFAULT_THEME_ID],
       teams,
       takenAnimals: this.getTakenAnimals(room),
+      takenColors: this.getTakenColors(room),
+      availableColors: this.getAvailableColors(room),
       currentQuestionIndex: room.currentQuestionIndex,
       totalQuestions: room.questions.length,
       currentQuestion,

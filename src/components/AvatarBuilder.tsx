@@ -1,24 +1,34 @@
 import React from 'react';
 import {
   ACCESSORIES,
-  ANIMALS,
   CLOTHING_OPTIONS,
+  getAnimalsForTheme,
   type AvatarConfig,
 } from '../../shared/types.js';
 import { AnimalAvatar } from './AnimalAvatar.js';
 
-const ACCENT_COLORS = ['#c8342b', '#1d6396', '#d97706', '#15803d', '#db2777', '#0f766e'];
-
 interface Props {
   value: AvatarConfig;
   onChange: (next: AvatarConfig) => void;
-  takenAnimals: Record<string, string>; // animal -> teamName
+  themeId: string;
+  availableColors: string[];
+  takenAnimals: Record<string, string>;
+  takenColors: Record<string, string>;
 }
 
-export const AvatarBuilder: React.FC<Props> = ({ value, onChange, takenAnimals }) => {
+export const AvatarBuilder: React.FC<Props> = ({
+  value,
+  onChange,
+  themeId,
+  availableColors,
+  takenAnimals,
+  takenColors,
+}) => {
+  const animals = getAnimalsForTheme(themeId);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Live Preview */}
+      {/* Live Preview + Unique Theme Colors */}
       <div
         style={{
           display: 'flex',
@@ -30,42 +40,67 @@ export const AvatarBuilder: React.FC<Props> = ({ value, onChange, takenAnimals }
         }}
       >
         <AnimalAvatar avatar={value} size={92} />
-        <div>
+        <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 800, fontSize: '1.05rem', textTransform: 'capitalize' }}>
             Team {value.animal}
           </div>
-          <div style={{ fontSize: '0.86rem', color: '#56645c', marginTop: 2 }}>
-            Pick a unique animal mascot, then dress it up!
+          <div style={{ fontSize: '0.84rem', color: '#56645c', marginTop: 2 }}>
+            Pick a unique animal &amp; unique theme color!
           </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            {ACCENT_COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                aria-label={`Color ${color}`}
-                onClick={() => onChange({ ...value, accentColor: color })}
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  background: color,
-                  border: value.accentColor === color ? '3px solid #111' : '2px solid #fff',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 5px rgba(0,0,0,0.2)',
-                }}
-              />
-            ))}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            {availableColors.map((color) => {
+              const takenBy = takenColors[color.toLowerCase()];
+              const selected = value.accentColor.toLowerCase() === color.toLowerCase();
+              return (
+                <button
+                  key={color}
+                  type="button"
+                  disabled={Boolean(takenBy)}
+                  title={takenBy ? `Color taken by ${takenBy}` : `Pick ${color}`}
+                  aria-label={`Color ${color}${takenBy ? ' (taken)' : ''}`}
+                  onClick={() => onChange({ ...value, accentColor: color })}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    background: color,
+                    border: selected ? '3px solid #111' : '2px solid #fff',
+                    cursor: takenBy ? 'not-allowed' : 'pointer',
+                    opacity: takenBy ? 0.28 : 1,
+                    boxShadow: '0 2px 5px rgba(0,0,0,0.22)',
+                    position: 'relative',
+                  }}
+                >
+                  {takenBy && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#111',
+                        fontWeight: 900,
+                        fontSize: '0.78rem',
+                      }}
+                    >
+                      ✕
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* Animal Selector (with Uniqueness Lock) */}
+      {/* Animal Selector (Seasonal + Uniqueness Lock) */}
       <div>
         <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: 8 }}>
           1. Choose Animal (1 per team)
         </div>
         <div className="avatar-option-grid">
-          {ANIMALS.map((a) => {
+          {animals.map((a) => {
             const takenBy = takenAnimals[a.id];
             const isSelected = value.animal === a.id;
             return (
@@ -87,6 +122,9 @@ export const AvatarBuilder: React.FC<Props> = ({ value, onChange, takenAnimals }
                   size={44}
                 />
                 <span>{a.label}</span>
+                {a.themeOnly && !takenBy && (
+                  <span style={{ fontSize: '0.64rem', color: '#b45309' }}>Seasonal</span>
+                )}
                 {takenBy && (
                   <span style={{ fontSize: '0.68rem', color: '#b91c1c' }}>Taken</span>
                 )}

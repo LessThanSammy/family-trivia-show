@@ -16,6 +16,7 @@ export const STARTER_THEMES: Record<string, ThemeConfig> = {
     accentSecondary: '#d99b26',
     fontDisplay: "'Fredoka', sans-serif",
     backgroundStyle: 'snow',
+    teamColors: ['#15803d', '#c8342b', '#f3f4f6', '#94a3b8', '#d99b26'],
   },
   thanksgiving: {
     id: 'thanksgiving',
@@ -32,6 +33,7 @@ export const STARTER_THEMES: Record<string, ThemeConfig> = {
     accentSecondary: '#d69e2e',
     fontDisplay: "'Fredoka', sans-serif",
     backgroundStyle: 'leaves',
+    teamColors: ['#8b5a34', '#b91c1c', '#d95f18', '#eab308'],
   },
   birthday: {
     id: 'birthday',
@@ -48,6 +50,7 @@ export const STARTER_THEMES: Record<string, ThemeConfig> = {
     accentSecondary: '#f2b705',
     fontDisplay: "'Fredoka', sans-serif",
     backgroundStyle: 'confetti',
+    teamColors: ['#e85d4a', '#0284c7', '#f2b705', '#10b981', '#db2777'],
   },
   classic: {
     id: 'classic',
@@ -64,7 +67,37 @@ export const STARTER_THEMES: Record<string, ThemeConfig> = {
     accentSecondary: '#0f766e',
     fontDisplay: "'Fredoka', sans-serif",
     backgroundStyle: 'warm-studio',
+    teamColors: ['#c8342b', '#1d6396', '#d97706', '#15803d', '#0f766e'],
   },
 };
 
 export const DEFAULT_THEME_ID = 'christmas';
+
+// Generate harmonious overflow colors when there are more teams than theme palette colors
+const OVERFLOW_POOL = [
+  '#0d9488',
+  '#b45309',
+  '#be123c',
+  '#1d4ed8',
+  '#4d7c0f',
+  '#0369a1',
+  '#9f1239',
+  '#ca8a04',
+  '#047857',
+  '#c2410c',
+];
+
+export function buildAvailableColors(basePalette: string[], takenColors: Record<string, string>): string[] {
+  const palette = [...basePalette];
+  const takenCount = Object.keys(takenColors).length;
+  // Always keep at least 2 free colors available by pulling harmonious overflow colors
+  const needed = Math.max(palette.length, takenCount + 2);
+  let idx = 0;
+  while (palette.length < needed && idx < OVERFLOW_POOL.length) {
+    const candidate = OVERFLOW_POOL[idx++];
+    if (!palette.includes(candidate)) {
+      palette.push(candidate);
+    }
+  }
+  return palette;
+}
