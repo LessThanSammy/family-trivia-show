@@ -14,9 +14,8 @@ export type AnimalType =
 
 export type AccessoryType =
   | 'none'
+  | 'seasonal_hat'
   | 'crown'
-  | 'santa_hat'
-  | 'party_hat'
   | 'glasses'
   | 'bow'
   | 'headphones';
@@ -219,11 +218,20 @@ export function getAnimalsForTheme(themeId: string) {
   return ANIMALS.filter((a) => !a.themeOnly || a.themeOnly === themeId);
 }
 
+export function getSeasonalHatInfo(themeId: string): {
+  variant: 'santa' | 'pilgrim' | 'party' | 'baseball';
+  label: string;
+} {
+  if (themeId === 'christmas') return { variant: 'santa', label: 'Santa Hat' };
+  if (themeId === 'thanksgiving') return { variant: 'pilgrim', label: 'Pilgrim Hat' };
+  if (themeId === 'birthday') return { variant: 'party', label: 'Party Hat' };
+  return { variant: 'baseball', label: 'Baseball Cap' };
+}
+
 export const ACCESSORIES: Array<{ id: AccessoryType; label: string }> = [
   { id: 'none', label: 'None' },
+  { id: 'seasonal_hat', label: 'Seasonal Hat' },
   { id: 'crown', label: 'Crown' },
-  { id: 'santa_hat', label: 'Santa Hat' },
-  { id: 'party_hat', label: 'Party Hat' },
   { id: 'glasses', label: 'Glasses' },
   { id: 'bow', label: 'Bow' },
   { id: 'headphones', label: 'Headphones' },

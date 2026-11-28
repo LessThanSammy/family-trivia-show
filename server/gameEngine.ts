@@ -217,10 +217,9 @@ export class GameEngine {
     const usedNames = new Set(Array.from(room.teams.values()).map((t) => t.name));
     const name = botNames.find((n) => !usedNames.has(n)) ?? `Bot Team ${room.teams.size + 1}`;
     const accessories: AvatarConfig['accessory'][] = [
-      'santa_hat',
+      'seasonal_hat',
       'crown',
       'glasses',
-      'party_hat',
       'headphones',
       'bow',
     ];

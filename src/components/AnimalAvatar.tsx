@@ -1,15 +1,17 @@
 import React from 'react';
-import type { AvatarConfig } from '../../shared/types.js';
+import { getSeasonalHatInfo, type AvatarConfig } from '../../shared/types.js';
 
 interface Props {
   avatar: AvatarConfig;
   size?: number;
+  themeId?: string;
 }
 
-export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
+export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84, themeId = 'christmas' }) => {
   const accent = avatar.accentColor || '#c8342b';
   const a = avatar.animal;
   const exp = avatar.expression;
+  const hasSleeves = avatar.clothing === 'hoodie' || avatar.clothing === 'sweater';
 
   // Eye coordinates vary by animal silhouette (e.g., frog eyes sit on top!)
   const eyeY = a === 'frog' ? 29 : a === 'owl' ? 43 : 45;
@@ -21,9 +23,18 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
       case 'penguin':
         return (
           <>
-            {/* Flippers */}
-            <ellipse cx="22" cy="78" rx="7" ry="15" transform="rotate(24 22 78)" fill="#1f2a36" stroke="#18181b" strokeWidth="2" />
-            <ellipse cx="78" cy="78" rx="7" ry="15" transform="rotate(-24 78 78)" fill="#1f2a36" stroke="#18181b" strokeWidth="2" />
+            {/* Flippers: tucked inside sleeves when wearing hoodie/sweater, peeking out cuffs! */}
+            {!hasSleeves ? (
+              <>
+                <ellipse cx="22" cy="78" rx="7" ry="15" transform="rotate(24 22 78)" fill="#1f2a36" stroke="#18181b" strokeWidth="2" />
+                <ellipse cx="78" cy="78" rx="7" ry="15" transform="rotate(-24 78 78)" fill="#1f2a36" stroke="#18181b" strokeWidth="2" />
+              </>
+            ) : (
+              <>
+                <ellipse cx="15" cy="90" rx="5" ry="4" transform="rotate(35 15 90)" fill="#1f2a36" stroke="#18181b" strokeWidth="1.6" />
+                <ellipse cx="85" cy="90" rx="5" ry="4" transform="rotate(-35 85 90)" fill="#1f2a36" stroke="#18181b" strokeWidth="1.6" />
+              </>
+            )}
             {/* Sleek oval tuxedo torso */}
             <ellipse cx="50" cy="79" rx="23" ry="20" fill="#23303d" stroke="#18181b" strokeWidth="2" />
             <ellipse cx="50" cy="82" rx="15" ry="16" fill="#ffffff" />
@@ -35,9 +46,13 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
       case 'owl':
         return (
           <>
-            {/* Feathered wings */}
-            <path d="M27 68 Q14 78 24 92 Q32 88 32 76 Z" fill="#5c4a3c" stroke="#18181b" strokeWidth="2" />
-            <path d="M73 68 Q86 78 76 92 Q68 88 68 76 Z" fill="#5c4a3c" stroke="#18181b" strokeWidth="2" />
+            {/* Feathered wings tucked into sleeves when wearing hoodie/sweater */}
+            {!hasSleeves && (
+              <>
+                <path d="M27 68 Q14 78 24 92 Q32 88 32 76 Z" fill="#5c4a3c" stroke="#18181b" strokeWidth="2" />
+                <path d="M73 68 Q86 78 76 92 Q68 88 68 76 Z" fill="#5c4a3c" stroke="#18181b" strokeWidth="2" />
+              </>
+            )}
             {/* Pear-shaped body */}
             <ellipse cx="50" cy="78" rx="22" ry="19" fill="#7c6652" stroke="#18181b" strokeWidth="2" />
             <ellipse cx="50" cy="81" rx="14" ry="14" fill="#efe6d8" />
@@ -463,21 +478,44 @@ export const AnimalAvatar: React.FC<Props> = ({ avatar, size = 84 }) => {
             strokeLinejoin="round"
           />
         );
-      case 'santa_hat':
+      case 'seasonal_hat': {
+        const { variant } = getSeasonalHatInfo(themeId);
+        if (variant === 'santa') {
+          return (
+            <g transform={hatShift}>
+              <path d="M30 28 Q50 4 72 22 L66 28 Z" fill="#c8342b" stroke="#18181b" strokeWidth="2" />
+              <rect x="28" y="24" width="42" height="7" rx="3.5" fill="#fff" stroke="#18181b" strokeWidth="1.6" />
+              <circle cx="73" cy="21" r="5" fill="#fff" stroke="#18181b" strokeWidth="1.6" />
+            </g>
+          );
+        }
+        if (variant === 'pilgrim') {
+          return (
+            <g transform={hatShift}>
+              <ellipse cx="50" cy="27" rx="26" ry="5" fill="#27272a" stroke="#18181b" strokeWidth="1.8" />
+              <path d="M34 26 L38 7 L62 7 L66 26 Z" fill="#27272a" stroke="#18181b" strokeWidth="2" strokeLinejoin="round" />
+              <rect x="35" y="19" width="30" height="5" fill="#d97706" />
+              <rect x="45" y="18" width="10" height="7" rx="1.5" fill="#f59e0b" stroke="#18181b" strokeWidth="1.5" />
+            </g>
+          );
+        }
+        if (variant === 'party') {
+          return (
+            <g transform={hatShift}>
+              <polygon points="36,27 50,4 64,27" fill={accent} stroke="#18181b" strokeWidth="2" strokeLinejoin="round" />
+              <circle cx="50" cy="5" r="4" fill="#f59e0b" stroke="#18181b" strokeWidth="1.4" />
+            </g>
+          );
+        }
+        // Baseball cap (default / classic)
         return (
           <g transform={hatShift}>
-            <path d="M30 28 Q50 4 72 22 L66 28 Z" fill="#c8342b" stroke="#18181b" strokeWidth="2" />
-            <rect x="28" y="24" width="42" height="7" rx="3.5" fill="#fff" stroke="#18181b" strokeWidth="1.6" />
-            <circle cx="73" cy="21" r="5" fill="#fff" stroke="#18181b" strokeWidth="1.6" />
+            <path d="M30 27 A20 17 0 0 1 70 27 Z" fill={accent} stroke="#18181b" strokeWidth="2" />
+            <path d="M27 27 Q50 22 77 27 Q68 32 48 30 Z" fill={accent} stroke="#18181b" strokeWidth="1.8" />
+            <circle cx="50" cy="10" r="2.6" fill="#fff" stroke="#18181b" strokeWidth="1.2" />
           </g>
         );
-      case 'party_hat':
-        return (
-          <g transform={hatShift}>
-            <polygon points="36,27 50,4 64,27" fill={accent} stroke="#18181b" strokeWidth="2" strokeLinejoin="round" />
-            <circle cx="50" cy="5" r="4" fill="#f59e0b" stroke="#18181b" strokeWidth="1.4" />
-          </g>
-        );
+      }
       case 'glasses':
         return (
           <g>

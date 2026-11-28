@@ -27,7 +27,7 @@ export const PlayerPage: React.FC = () => {
   const [teamName, setTeamName] = useState('');
   const [avatar, setAvatar] = useState<AvatarConfig>({
     animal: 'reindeer',
-    accessory: 'santa_hat',
+    accessory: 'seasonal_hat',
     clothing: 'hoodie',
     expression: 'happy',
     accentColor: '#15803d',

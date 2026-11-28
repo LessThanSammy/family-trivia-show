@@ -3,6 +3,7 @@ import {
   ACCESSORIES,
   CLOTHING_OPTIONS,
   getAnimalsForTheme,
+  getSeasonalHatInfo,
   type AvatarConfig,
 } from '../../shared/types.js';
 import { AnimalAvatar } from './AnimalAvatar.js';
@@ -25,6 +26,7 @@ export const AvatarBuilder: React.FC<Props> = ({
   takenColors,
 }) => {
   const animals = getAnimalsForTheme(themeId);
+  const seasonalHat = getSeasonalHatInfo(themeId);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -39,7 +41,7 @@ export const AvatarBuilder: React.FC<Props> = ({
           borderRadius: 16,
         }}
       >
-        <AnimalAvatar avatar={value} size={92} />
+        <AnimalAvatar avatar={value} size={92} themeId={themeId} />
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 800, fontSize: '1.05rem', textTransform: 'capitalize' }}>
             Team {value.animal}
@@ -120,6 +122,7 @@ export const AvatarBuilder: React.FC<Props> = ({
                     accentColor: value.accentColor,
                   }}
                   size={44}
+                  themeId={themeId}
                 />
                 <span>{a.label}</span>
                 {a.themeOnly && !takenBy && (
@@ -147,7 +150,7 @@ export const AvatarBuilder: React.FC<Props> = ({
               className={`btn btn-sm ${value.accessory === acc.id ? 'btn-primary' : 'btn-light'}`}
               onClick={() => onChange({ ...value, accessory: acc.id })}
             >
-              {acc.label}
+              {acc.id === 'seasonal_hat' ? seasonalHat.label : acc.label}
             </button>
           ))}
         </div>
