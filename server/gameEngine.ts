@@ -443,7 +443,7 @@ export class GameEngine {
         Math.min(1, (room.timerTotalMs - sub.elapsedMs) / Math.max(1, room.timerTotalMs))
       );
       const speedBonus = room.settings.enableSpeedBonus
-        ? Math.round((grade === 'correct' ? 1000 : 500) * remainingRatio)
+        ? Math.round((grade === 'correct' ? 200 : 100) * remainingRatio)
         : 0;
 
       if (grade === 'correct') {
