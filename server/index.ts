@@ -227,6 +227,76 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('begin_wager_question', (payload: { roomCode: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.beginWagerQuestion(code)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on(
+    'submit_wager',
+    (
+      payload: { roomCode: string; teamId: string; amount: number },
+      cb?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      const code = payload.roomCode.toUpperCase();
+      const res = engine.submitWager(code, payload.teamId, payload.amount);
+      cb?.(res);
+      if (res.ok) broadcastRoom(code);
+    }
+  );
+
+  socket.on('publish_final_podium', (payload: { roomCode: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.publishFinalPodium(code)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on('adjust_score', (payload: { roomCode: string; teamId: string; delta: number }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.adjustScore(code, payload.teamId, payload.delta)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on(
+    'send_chat',
+    (
+      payload: { roomCode: string; senderId: string; senderName: string; isHost: boolean; text: string },
+      cb?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      const code = payload.roomCode.toUpperCase();
+      const res = engine.sendChatMessage(
+        code,
+        payload.senderId,
+        payload.senderName,
+        payload.isHost,
+        payload.text
+      );
+      cb?.(res);
+      if (res.ok) broadcastRoom(code);
+    }
+  );
+
+  socket.on('delete_chat', (payload: { roomCode: string; messageId: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.deleteChatMessage(code, payload.messageId)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on('trigger_sound', (payload: { roomCode: string; soundId: 'drumroll' | 'applause' | 'buzzer' | 'airhorn' | 'fanfare' | 'confetti' }) => {
+    const code = payload.roomCode.toUpperCase();
+    engine.triggerSound(code, payload.soundId);
+  });
+
+  socket.on('trigger_confetti', (payload: { roomCode: string; from: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    engine.triggerConfetti(code, payload.from);
+  });
+
   socket.on(
     'update_expression',
     (payload: { roomCode: string; teamId: string; expression: ExpressionType }) => {

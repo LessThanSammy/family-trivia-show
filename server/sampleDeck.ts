@@ -79,7 +79,7 @@ export const SAMPLE_CHRISTMAS_DECK: Question[] = [
     answerExplanation:
       'Because you receive the earlier gifts again on every new day (12 partridges, 22 turtle doves, 30 French hens...), the cumulative total is 364 — one gift for almost every day of the year!',
     timerSec: 30,
-    doublePoints: true,
-    hostNote: 'Final question! After Reveal, the final podium & scoreboard will celebrate the winner.',
+    finalWager: true,
+    hostNote: 'FINAL WAGER QUESTION! Teams bet points before seeing the question, then you review final scores before publishing the Podium!',
   },
 ];

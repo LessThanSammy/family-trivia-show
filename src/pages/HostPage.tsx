@@ -6,16 +6,20 @@ import {
   Clock,
   ExternalLink,
   Eye,
+  MessageSquare,
   Pause,
   Play,
+  Send,
   SkipForward,
+  Trash2,
   Trophy,
+  Volume2,
 } from 'lucide-react';
 import { createGameSocket } from '../lib/socket.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../../shared/themes.js';
-import type { HostRoomState } from '../../shared/types.js';
+import { SOUNDBOARD_ITEMS, type HostRoomState } from '../../shared/types.js';
 import type { Socket } from 'socket.io-client';
 
 export const HostPage: React.FC = () => {
@@ -24,6 +28,18 @@ export const HostPage: React.FC = () => {
   const socketRef = useRef<Socket | null>(null);
   const [state, setState] = useState<HostRoomState | null>(null);
   const [error, setError] = useState('');
+
+  // Manual Score Override with "Are you sure?" confirmation state
+  const [overrideTeamId, setOverrideTeamId] = useState('');
+  const [overrideDelta, setOverrideDelta] = useState('100');
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    teamId: string;
+    teamName: string;
+    delta: number;
+  } | null>(null);
+
+  // Host Chat
+  const [chatText, setChatText] = useState('');
 
   useEffect(() => {
     const socket = createGameSocket();
@@ -63,6 +79,32 @@ export const HostPage: React.FC = () => {
     socketRef.current.emit(event, { roomCode: state.roomCode, ...payload });
   };
 
+  const requestOverride = (teamId: string, deltaStr: string) => {
+    if (!state) return;
+    const team = state.teams.find((t) => t.id === teamId);
+    const delta = Number(deltaStr);
+    if (!team || !Number.isFinite(delta) || delta === 0) return;
+    setPendingConfirm({ teamId, teamName: team.name, delta });
+  };
+
+  const confirmOverride = () => {
+    if (!pendingConfirm) return;
+    emit('adjust_score', { teamId: pendingConfirm.teamId, delta: pendingConfirm.delta });
+    setPendingConfirm(null);
+  };
+
+  const handleSendChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatText.trim()) return;
+    emit('send_chat', {
+      senderId: 'host',
+      senderName: 'Stella (Host)',
+      isHost: true,
+      text: chatText,
+    });
+    setChatText('');
+  };
+
   const theme = state?.theme ?? STARTER_THEMES[DEFAULT_THEME_ID];
 
   if (error) {
@@ -88,22 +130,43 @@ export const HostPage: React.FC = () => {
 
   const hq = state.hostQuestion;
   const timerSec = Math.ceil(state.timerRemainingMs / 1000);
+  const isLastQ = state.currentQuestionIndex >= state.totalQuestions - 1;
   const isScoreboardNext =
     hq &&
+    !isLastQ &&
     state.settings.scoreboardEveryNRounds > 0 &&
     hq.round % state.settings.scoreboardEveryNRounds === 0;
 
   return (
     <ThemeStage theme={theme}>
-      <div style={{ maxWidth: 940, margin: '0 auto', padding: '18px 20px 36px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div
+        style={{
+          maxWidth: 960,
+          margin: '0 auto',
+          padding: '18px 20px 42px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+        }}
+      >
         {/* Header */}
-        <header className="card-dark" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <header
+          className="card-dark"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
           <div>
             <div style={{ fontSize: '0.8rem', opacity: 0.8, fontWeight: 700 }}>
               HOST CONTROLLER (PRIVATE — DO NOT CAST)
             </div>
             <h1 style={{ margin: '2px 0 0', fontSize: '1.35rem' }}>
-              Room {state.roomCode} • {state.teams.length} {state.teams.length === 1 ? 'Team' : 'Teams'}
+              Room {state.roomCode} • {state.teams.length}{' '}
+              {state.teams.length === 1 ? 'Team' : 'Teams'}
             </h1>
           </div>
 
@@ -128,31 +191,22 @@ export const HostPage: React.FC = () => {
 
         {/* Lobby Setup Controls */}
         {state.phase === 'lobby' && (
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div>
-              <h2 style={{ margin: '0 0 6px' }}>Show Setup</h2>
-              <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.92rem' }}>
-                Pick a starter theme, wait for family teams to join, then hit Start Show!
-              </p>
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <h2 style={{ margin: 0 }}>Show Setup</h2>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {Object.values(STARTER_THEMES).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`btn btn-sm ${state.settings.themeId === t.id ? 'btn-primary' : 'btn-light'}`}
+                  onClick={() => emit('update_settings', { settings: { themeId: t.id } })}
+                >
+                  {t.logoEmoji} {t.name}
+                </button>
+              ))}
             </div>
 
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: 8 }}>Theme Preset</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {Object.values(STARTER_THEMES).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`btn btn-sm ${state.settings.themeId === t.id ? 'btn-primary' : 'btn-light'}`}
-                    onClick={() => emit('update_settings', { settings: { themeId: t.id } })}
-                  >
-                    {t.logoEmoji} {t.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600, cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
               <input
                 type="checkbox"
                 checked={state.settings.autoRevealWhenAllIn}
@@ -167,7 +221,7 @@ export const HostPage: React.FC = () => {
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                Loaded deck: <strong>Christmas Starter Pack ({state.totalQuestions} questions)</strong>
+                Deck: <strong>Christmas Starter Pack ({state.totalQuestions} questions, Q6 = Final Wager)</strong>
               </div>
               <button
                 type="button"
@@ -181,114 +235,182 @@ export const HostPage: React.FC = () => {
           </section>
         )}
 
-        {/* Active Question Host Controls */}
-        {state.phase !== 'lobby' && hq && (
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <span className="badge" style={{ background: '#ede6da', color: 'var(--text-primary)' }}>
-                Round {hq.round} • Q{state.currentQuestionIndex + 1}/{state.totalQuestions} • {state.phase.toUpperCase()}
-              </span>
-              {state.phase === 'question' && (
-                <span style={{ fontWeight: 800, color: 'var(--accent)' }}>
-                  {state.timerPaused ? 'PAUSED' : `${timerSec}s left`}
+        {/* WAGER PHASE HOST CONTROLS */}
+        {state.phase === 'wager' && (
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h2 style={{ margin: 0 }}>💰 Final Wager Round</h2>
+            <p style={{ margin: 0, color: 'var(--text-muted)' }}>
+              Teams are locking in their wagers ({state.wagersLocked.length} / {state.teams.length}).
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {state.teams.map((t) => (
+                <span key={t.id} className="badge" style={{ background: '#ede6da', color: '#1c2420' }}>
+                  {t.name}: {state.wagers[t.id] !== undefined ? `${state.wagers[t.id]} pts ✅` : 'betting...'}
                 </span>
-              )}
+              ))}
             </div>
-
-            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{hq.question}</h2>
-
-            {/* Private Answer Key + Host Note */}
-            <div style={{ background: '#edf7ed', borderRadius: 12, padding: '12px 14px', color: '#14532d' }}>
-              <strong>Correct Answer:</strong> {hq.correctAnswer}
-              {hq.hostNote && (
-                <div style={{ marginTop: 6, fontSize: '0.9rem', color: '#1e3a2f' }}>
-                  <strong>Host Note:</strong> {hq.hostNote}
-                </div>
-              )}
-            </div>
-
-            {/* Primary Control Buttons */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              {state.phase === 'question' && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => emit('toggle_pause')}
-                  >
-                    {state.timerPaused ? <Play size={16} /> : <Pause size={16} />}
-                    {state.timerPaused ? 'Resume' : 'Pause'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => emit('add_time', { seconds: 15 })}
-                  >
-                    <Clock size={16} /> +15s
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => emit('reveal_answer')}
-                  >
-                    <Eye size={16} /> Reveal Answer
-                  </button>
-                </>
-              )}
-
-              {state.phase === 'all_in' && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => emit('reveal_answer')}
-                >
-                  <Eye size={16} /> Reveal Answer Now
-                </button>
-              )}
-
-              {state.phase === 'reveal' && (
-                <>
-                  <button
-                    type="button"
-                    id="btn-host-advance"
-                    className="btn btn-primary"
-                    onClick={() => emit('advance_from_reveal')}
-                  >
-                    <SkipForward size={16} />
-                    {isScoreboardNext ? 'Show Round Scoreboard' : 'Next Question'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => emit('show_scoreboard')}
-                  >
-                    <Trophy size={16} /> Scoreboard
-                  </button>
-                </>
-              )}
-
-              {state.phase === 'scoreboard' && (
-                <button
-                  type="button"
-                  id="btn-host-next-from-board"
-                  className="btn btn-primary"
-                  onClick={() => emit('start_next_question')}
-                >
-                  <SkipForward size={16} /> Next Question
-                </button>
-              )}
-            </div>
-
-            {/* Live Submissions & Short-Answer Grading */}
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: 8 }}>
-                Team Submissions ({state.hostSubmissions.length} / {state.teams.length})
-              </div>
-              {state.hostSubmissions.length === 0 ? (
-                <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                  No answers yet...
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => emit('begin_wager_question')}
+              >
+                <Play size={16} /> Start Final Question Now
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* HOST FINAL REVIEW GATE */}
+        {state.phase === 'final_review' && (
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14, border: '3px solid var(--accent-secondary)' }}>
+            <div>
+              <span className="badge badge-gold">FINAL REVIEW GATE</span>
+              <h2 style={{ margin: '8px 0 4px' }}>Review Final Scores Before Publishing Podium</h2>
+              <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+                The TV and phones are holding on “Drumroll Please...”. Make any last-minute score
+                adjustments below, then publish the Final Podium!
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {state.teams.map((t, idx) => (
+                <div
+                  key={t.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    background: '#f7f1e7',
+                    padding: '10px 14px',
+                    borderRadius: 12,
+                  }}
+                >
+                  <strong>#{idx + 1}</strong>
+                  <AnimalAvatar avatar={t.avatar} size={38} />
+                  <span style={{ flex: 1, fontWeight: 800 }}>{t.name}</span>
+                  <strong style={{ fontSize: '1.15rem', color: 'var(--accent)' }}>
+                    {t.score.toLocaleString()} pts
+                  </strong>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    onClick={() => requestOverride(t.id, '100')}
+                  >
+                    +100
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    onClick={() => requestOverride(t.id, '-100')}
+                  >
+                    -100
+                  </button>
                 </div>
-              ) : (
+              ))}
+            </div>
+
+            <button
+              type="button"
+              id="btn-publish-podium"
+              className="btn btn-primary btn-lg"
+              onClick={() => emit('publish_final_podium')}
+            >
+              <Trophy size={20} /> Publish Final Podium to TV &amp; Phones!
+            </button>
+          </section>
+        )}
+
+        {/* Active Question Host Controls */}
+        {(state.phase === 'question' ||
+          state.phase === 'all_in' ||
+          state.phase === 'reveal' ||
+          state.phase === 'scoreboard') &&
+          hq && (
+            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <span className="badge" style={{ background: '#ede6da', color: 'var(--text-primary)' }}>
+                  Round {hq.round} • Q{state.currentQuestionIndex + 1}/{state.totalQuestions} •{' '}
+                  {state.phase.toUpperCase()}
+                </span>
+                {state.phase === 'question' && (
+                  <span style={{ fontWeight: 800, color: 'var(--accent)' }}>
+                    {state.timerPaused ? 'PAUSED' : `${timerSec}s left`}
+                  </span>
+                )}
+              </div>
+
+              <h2 style={{ margin: 0, fontSize: '1.22rem' }}>{hq.question}</h2>
+
+              <div style={{ background: '#edf7ed', borderRadius: 12, padding: '12px 14px', color: '#14532d' }}>
+                <strong>Correct Answer:</strong> {hq.correctAnswer}
+                {hq.hostNote && (
+                  <div style={{ marginTop: 6, fontSize: '0.9rem', color: '#1e3a2f' }}>
+                    <strong>Host Note:</strong> {hq.hostNote}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {state.phase === 'question' && (
+                  <>
+                    <button type="button" className="btn btn-light" onClick={() => emit('toggle_pause')}>
+                      {state.timerPaused ? <Play size={16} /> : <Pause size={16} />}
+                      {state.timerPaused ? 'Resume' : 'Pause'}
+                    </button>
+                    <button type="button" className="btn btn-light" onClick={() => emit('add_time', { seconds: 15 })}>
+                      <Clock size={16} /> +15s
+                    </button>
+                    <button type="button" className="btn btn-primary" onClick={() => emit('reveal_answer')}>
+                      <Eye size={16} /> Reveal Answer
+                    </button>
+                  </>
+                )}
+
+                {state.phase === 'all_in' && (
+                  <button type="button" className="btn btn-primary" onClick={() => emit('reveal_answer')}>
+                    <Eye size={16} /> Reveal Answer Now
+                  </button>
+                )}
+
+                {state.phase === 'reveal' && (
+                  <>
+                    <button
+                      type="button"
+                      id="btn-host-advance"
+                      className="btn btn-primary"
+                      onClick={() => emit('advance_from_reveal')}
+                    >
+                      <SkipForward size={16} />
+                      {isLastQ
+                        ? 'Go to Final Review'
+                        : isScoreboardNext
+                        ? 'Show Round Scoreboard'
+                        : 'Next Question'}
+                    </button>
+                    <button type="button" className="btn btn-light" onClick={() => emit('show_scoreboard')}>
+                      <Trophy size={16} /> Scoreboard
+                    </button>
+                  </>
+                )}
+
+                {state.phase === 'scoreboard' && (
+                  <button
+                    type="button"
+                    id="btn-host-next-from-board"
+                    className="btn btn-primary"
+                    onClick={() => emit('start_next_question')}
+                  >
+                    <SkipForward size={16} /> Next Question
+                  </button>
+                )}
+              </div>
+
+              {/* Live Submissions */}
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: 8 }}>
+                  Team Submissions ({state.hostSubmissions.length} / {state.teams.length})
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {state.hostSubmissions.map((sub) => (
                     <div
@@ -319,9 +441,7 @@ export const HostPage: React.FC = () => {
                               key={g}
                               type="button"
                               className={`btn btn-sm ${sub.grade === g ? 'btn-primary' : 'btn-light'}`}
-                              onClick={() =>
-                                emit('grade_short_answer', { teamId: sub.teamId, grade: g })
-                              }
+                              onClick={() => emit('grade_short_answer', { teamId: sub.teamId, grade: g })}
                             >
                               {g}
                             </button>
@@ -343,45 +463,144 @@ export const HostPage: React.FC = () => {
                     </div>
                   ))}
                 </div>
-              )}
+              </div>
+            </section>
+          )}
+
+        {/* TV SOUNDBOARD */}
+        <section className="card-dark">
+          <div style={{ fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Volume2 size={17} /> Host Soundboard (Plays Through Living Room TV)
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {SOUNDBOARD_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => emit('trigger_sound', { soundId: item.id })}
+              >
+                {item.emoji} {item.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* MANUAL SCORE OVERRIDE WITH "ARE YOU SURE?" SAFETY GUARD */}
+        {state.teams.length > 0 && (
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h3 style={{ margin: 0 }}>Manual Score Override</h3>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select
+                className="input"
+                style={{ width: 'auto', minWidth: 180 }}
+                value={overrideTeamId || state.teams[0].id}
+                onChange={(e) => setOverrideTeamId(e.target.value)}
+              >
+                {state.teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.score} pts)
+                  </option>
+                ))}
+              </select>
+              <input
+                className="input"
+                type="number"
+                style={{ width: 120 }}
+                value={overrideDelta}
+                onChange={(e) => setOverrideDelta(e.target.value)}
+                placeholder="+/- pts"
+              />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() =>
+                  requestOverride(overrideTeamId || state.teams[0].id, overrideDelta)
+                }
+              >
+                Apply Override
+              </button>
             </div>
+
+            {pendingConfirm && (
+              <div className="confirm-bar">
+                <div>
+                  <strong>Are you sure?</strong> Adjust <strong>{pendingConfirm.teamName}</strong> by{' '}
+                  <strong>
+                    {pendingConfirm.delta > 0 ? `+${pendingConfirm.delta}` : pendingConfirm.delta} pts
+                  </strong>
+                  ?
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={confirmOverride}>
+                    Yes, I’m Sure
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    onClick={() => setPendingConfirm(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         )}
 
-        {/* Team Roster */}
-        <section className="card-dark">
-          <div style={{ fontWeight: 700, marginBottom: 10 }}>
-            Teams &amp; Scores
+        {/* HOST CHAT & MODERATION */}
+        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <MessageSquare size={18} /> Post-Answer Chat (Host Moderation)
+            </h3>
+            <label style={{ fontSize: '0.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={state.settings.chatEnabled}
+                onChange={(e) =>
+                  emit('update_settings', { settings: { chatEnabled: e.target.checked } })
+                }
+              />
+              Chat Enabled
+            </label>
           </div>
-          {state.teams.length === 0 ? (
-            <div style={{ opacity: 0.75, fontSize: '0.9rem' }}>
-              No teams joined yet. Click “Add Bot Team” or join from a phone!
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              {state.teams.map((t) => (
-                <div
-                  key={t.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    background: 'rgba(255,255,255,0.09)',
-                    padding: '8px 12px',
-                    borderRadius: 12,
-                  }}
-                >
-                  <AnimalAvatar avatar={t.avatar} size={34} />
+
+          <div className="chat-log">
+            {state.chatMessages.length === 0 ? (
+              <div style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+                No messages yet. Teams can chat here after answering!
+              </div>
+            ) : (
+              state.chatMessages.map((m) => (
+                <div key={m.id} className={`chat-msg ${m.isHost ? 'host-msg' : ''}`}>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{t.name}</div>
-                    <div style={{ fontSize: '0.8rem', opacity: 0.8 }}>
-                      {t.score.toLocaleString()} pts {t.streak >= 2 ? `• 🔥${t.streak}` : ''}
-                    </div>
+                    <strong>{m.senderName}:</strong> {m.text}
                   </div>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    aria-label="Delete message"
+                    onClick={() => emit('delete_chat', { messageId: m.id })}
+                  >
+                    <Trash2 size={13} />
+                  </button>
                 </div>
-              ))}
-            </div>
-          )}
+              ))
+            )}
+          </div>
+
+          <form onSubmit={handleSendChat} style={{ display: 'flex', gap: 8 }}>
+            <input
+              className="input"
+              value={chatText}
+              onChange={(e) => setChatText(e.target.value)}
+              placeholder="Send a message as Host..."
+            />
+            <button type="submit" className="btn btn-primary">
+              <Send size={15} /> Send
+            </button>
+          </form>
         </section>
       </div>
     </ThemeStage>

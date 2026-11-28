@@ -54,14 +54,14 @@ export interface Question {
   round: number;
   type: QuestionType;
   question: string;
-  media?: string; // emoji clue or image/GIF URL
-  options?: string[]; // 4 for MC, 2 for T/F, optional for picture_emoji
+  media?: string;
+  options?: string[];
   correctAnswer: string;
   answerExplanation: string;
   timerSec: number;
   doublePoints?: boolean;
   finalWager?: boolean;
-  questionBackground?: string; // CSS background or image URL override
+  questionBackground?: string;
   hostNote?: string;
   familyInsider?: boolean;
 }
@@ -77,7 +77,6 @@ export interface PublicQuestion {
   doublePoints?: boolean;
   finalWager?: boolean;
   questionBackground?: string;
-  // Revealed only after Reveal phase
   correctAnswer?: string;
   answerExplanation?: string;
 }
@@ -107,6 +106,7 @@ export interface Team {
   streak: number;
   connected: boolean;
   isBot?: boolean;
+  lastReactAt?: number;
 }
 
 export interface AnswerSubmission {
@@ -117,16 +117,36 @@ export interface AnswerSubmission {
   submittedAt: number;
   grade?: 'correct' | 'partial' | 'wrong';
   pointsAwarded?: number;
+  basePoints?: number;
   speedBonus?: number;
   streakBonus?: number;
 }
 
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  isHost: boolean;
+  text: string;
+  timestamp: number;
+}
+
+export type SoundEffectId =
+  | 'drumroll'
+  | 'applause'
+  | 'buzzer'
+  | 'airhorn'
+  | 'fanfare'
+  | 'confetti';
+
 export type GamePhase =
   | 'lobby'
+  | 'wager'
   | 'question'
   | 'all_in'
   | 'reveal'
   | 'scoreboard'
+  | 'final_review'
   | 'finished';
 
 export interface RoomSettings {
@@ -135,6 +155,7 @@ export interface RoomSettings {
   autoRevealWhenAllIn: boolean;
   enableSpeedBonus: boolean;
   enableStreaks: boolean;
+  chatEnabled: boolean;
 }
 
 export interface PublicRoomState {
@@ -143,29 +164,33 @@ export interface PublicRoomState {
   settings: RoomSettings;
   theme: ThemeConfig;
   teams: Team[];
-  takenAnimals: Record<string, string>; // animal -> teamName
+  takenAnimals: Record<string, string>;
   currentQuestionIndex: number;
   totalQuestions: number;
   currentQuestion: PublicQuestion | null;
   timerRemainingMs: number;
   timerTotalMs: number;
   timerPaused: boolean;
+  wagersLocked: string[]; // teamIds who locked in their final wager
   submissions: Array<{
     teamId: string;
     teamName: string;
     elapsedMs: number;
-    answer?: string; // only sent during reveal
+    answer?: string;
     grade?: 'correct' | 'partial' | 'wrong';
     pointsAwarded?: number;
+    basePoints?: number;
     speedBonus?: number;
     streakBonus?: number;
   }>;
   lastRevealDelta: Record<string, number>;
+  chatMessages: ChatMessage[];
 }
 
 export interface HostRoomState extends PublicRoomState {
   hostQuestion: Question | null;
   hostSubmissions: AnswerSubmission[];
+  wagers: Record<string, number>;
 }
 
 export const ANIMALS: Array<{ id: AnimalType; label: string }> = [
@@ -207,4 +232,13 @@ export const EXPRESSIONS: Array<{ id: ExpressionType; label: string; emoji: stri
   { id: 'smug', label: 'Confident', emoji: '😎' },
   { id: 'cheering', label: 'Cheering', emoji: '🥳' },
   { id: 'nervous', label: 'Sweating', emoji: '😅' },
+];
+
+export const SOUNDBOARD_ITEMS: Array<{ id: SoundEffectId; label: string; emoji: string }> = [
+  { id: 'drumroll', label: 'Drumroll', emoji: '🥁' },
+  { id: 'applause', label: 'Applause', emoji: '👏' },
+  { id: 'buzzer', label: 'Wrong Buzzer', emoji: '❌' },
+  { id: 'airhorn', label: 'Airhorn', emoji: '📯' },
+  { id: 'fanfare', label: 'Fanfare', emoji: '🎺' },
+  { id: 'confetti', label: 'Confetti!', emoji: '🎉' },
 ];

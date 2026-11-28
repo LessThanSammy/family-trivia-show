@@ -1,10 +1,13 @@
-// Lightweight Web Audio API sound effects for the TV Display (no external MP3s required)
+import type { SoundEffectId } from '../../shared/types.js';
+
 let audioCtx: AudioContext | null = null;
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (AudioCtx) audioCtx = new AudioCtx();
   }
   if (audioCtx && audioCtx.state === 'suspended') {
@@ -13,7 +16,13 @@ function getCtx(): AudioContext | null {
   return audioCtx;
 }
 
-function playTone(freq: number, duration: number, startOffset = 0, type: OscillatorType = 'triangle', gainVal = 0.14) {
+function playTone(
+  freq: number,
+  duration: number,
+  startOffset = 0,
+  type: OscillatorType = 'triangle',
+  gainVal = 0.14
+) {
   const ctx = getCtx();
   if (!ctx) return;
   const now = ctx.currentTime + startOffset;
@@ -27,6 +36,28 @@ function playTone(freq: number, duration: number, startOffset = 0, type: Oscilla
   gain.connect(ctx.destination);
   osc.start(now);
   osc.stop(now + duration);
+}
+
+function playNoise(duration: number, startOffset = 0, gainVal = 0.08) {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const bufferSize = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 1200;
+  const gain = ctx.createGain();
+  const now = ctx.currentTime + startOffset;
+  gain.gain.setValueAtTime(gainVal, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now);
 }
 
 export const tvSounds = {
@@ -49,5 +80,40 @@ export const tvSounds = {
     playTone(523.25, 0.14, 0.12, 'triangle', 0.14);
     playTone(659.25, 0.14, 0.24, 'triangle', 0.14);
     playTone(783.99, 0.35, 0.36, 'triangle', 0.16);
+  },
+  playEffect(id: SoundEffectId) {
+    switch (id) {
+      case 'drumroll':
+        for (let i = 0; i < 14; i++) {
+          playNoise(0.06, i * 0.08, 0.06 + i * 0.005);
+          playTone(110 + (i % 2) * 18, 0.05, i * 0.08, 'triangle', 0.08);
+        }
+        break;
+      case 'applause':
+        for (let i = 0; i < 10; i++) {
+          playNoise(0.18, i * 0.1, 0.07);
+        }
+        break;
+      case 'buzzer':
+        playTone(135, 0.45, 0, 'sawtooth', 0.16);
+        playTone(128, 0.45, 0, 'square', 0.1);
+        break;
+      case 'airhorn':
+        playTone(392, 0.18, 0, 'sawtooth', 0.16);
+        playTone(392, 0.18, 0.22, 'sawtooth', 0.16);
+        playTone(392, 0.45, 0.44, 'sawtooth', 0.18);
+        break;
+      case 'fanfare':
+        playTone(523.25, 0.14, 0, 'triangle', 0.16);
+        playTone(659.25, 0.14, 0.13, 'triangle', 0.16);
+        playTone(783.99, 0.14, 0.26, 'triangle', 0.16);
+        playTone(1046.5, 0.5, 0.4, 'triangle', 0.2);
+        break;
+      case 'confetti':
+        playNoise(0.12, 0, 0.14);
+        playTone(659.25, 0.12, 0.04, 'sine', 0.14);
+        playTone(987.77, 0.22, 0.12, 'sine', 0.14);
+        break;
+    }
   },
 };

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Check, Flame, Send, Trophy } from 'lucide-react';
+import { Check, Flame, Lock, MessageSquare, PartyPopper, Send, Trophy } from 'lucide-react';
 import { createGameSocket } from '../lib/socket.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AvatarBuilder } from '../components/AvatarBuilder.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
+import { ConfettiBurst } from '../components/ConfettiBurst.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../../shared/themes.js';
 import {
   ANIMALS,
@@ -37,21 +38,22 @@ export const PlayerPage: React.FC = () => {
   const [error, setError] = useState('');
   const [shortInput, setShortInput] = useState('');
   const [showPhoneBoard, setShowPhoneBoard] = useState(false);
+  const [wagerAmount, setWagerAmount] = useState(250);
+  const [chatText, setChatText] = useState('');
+  const [confettiKey, setConfettiKey] = useState(0);
 
   useEffect(() => {
     const socket = createGameSocket();
     socketRef.current = socket;
 
-    socket.on('room_state', (next: PublicRoomState) => {
-      setRoomState(next);
-    });
+    socket.on('room_state', (next: PublicRoomState) => setRoomState(next));
+    socket.on('confetti_burst', () => setConfettiKey((k) => k + 1));
 
     return () => {
       socket.disconnect();
     };
   }, []);
 
-  // Watch lobby when 4-letter code is typed/passed so animal locks update live
   useEffect(() => {
     const code = codeInput.trim().toUpperCase();
     if (code.length !== 4 || !socketRef.current || myTeam) return;
@@ -67,18 +69,14 @@ export const PlayerPage: React.FC = () => {
     );
   }, [codeInput, myTeam]);
 
-  // If currently selected animal becomes taken while in join form, auto-pick next free one
   useEffect(() => {
     if (myTeam || !roomState) return;
     if (roomState.takenAnimals[avatar.animal]) {
       const nextFree = ANIMALS.find((a) => !roomState.takenAnimals[a.id]);
-      if (nextFree) {
-        setAvatar((prev) => ({ ...prev, animal: nextFree.id }));
-      }
+      if (nextFree) setAvatar((prev) => ({ ...prev, animal: nextFree.id }));
     }
   }, [roomState, avatar.animal, myTeam]);
 
-  // Reset short answer input when question changes
   useEffect(() => {
     setShortInput('');
     setShowPhoneBoard(false);
@@ -90,11 +88,7 @@ export const PlayerPage: React.FC = () => {
     setError('');
     socketRef.current.emit(
       'join_team',
-      {
-        roomCode: codeInput.trim().toUpperCase(),
-        teamName,
-        avatar,
-      },
+      { roomCode: codeInput.trim().toUpperCase(), teamName, avatar },
       (res: { ok: boolean; team?: Team; error?: string; roomState?: PublicRoomState }) => {
         if (!res.ok || !res.team) {
           setError(res.error ?? 'Could not join room');
@@ -117,6 +111,16 @@ export const PlayerPage: React.FC = () => {
     );
   };
 
+  const handleSubmitWager = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!socketRef.current || !myTeam || !roomState) return;
+    socketRef.current.emit('submit_wager', {
+      roomCode: roomState.roomCode,
+      teamId: myTeam.id,
+      amount: wagerAmount,
+    });
+  };
+
   const handleExpression = (expression: ExpressionType) => {
     if (!socketRef.current || !myTeam || !roomState) return;
     setAvatar((prev) => ({ ...prev, expression }));
@@ -127,12 +131,38 @@ export const PlayerPage: React.FC = () => {
     });
   };
 
+  const handleConfetti = () => {
+    if (!socketRef.current || !myTeam || !roomState) return;
+    socketRef.current.emit('trigger_confetti', {
+      roomCode: roomState.roomCode,
+      from: myTeam.name,
+    });
+  };
+
+  const handleSendChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!socketRef.current || !myTeam || !roomState || !chatText.trim()) return;
+    socketRef.current.emit(
+      'send_chat',
+      {
+        roomCode: roomState.roomCode,
+        senderId: myTeam.id,
+        senderName: myTeam.name,
+        isHost: false,
+        text: chatText,
+      },
+      (res: { ok: boolean; error?: string }) => {
+        if (res.ok) setChatText('');
+      }
+    );
+  };
+
   const theme = roomState?.theme ?? STARTER_THEMES[DEFAULT_THEME_ID];
   const liveMe = roomState?.teams.find((t) => t.id === myTeam?.id) ?? myTeam;
   const mySubmission = roomState?.submissions.find((s) => s.teamId === myTeam?.id);
+  const myRank = roomState && myTeam ? roomState.teams.findIndex((t) => t.id === myTeam.id) + 1 : 0;
   const q = roomState?.currentQuestion;
 
-  // JOIN SCREEN
   if (!myTeam) {
     return (
       <ThemeStage theme={theme}>
@@ -197,16 +227,21 @@ export const PlayerPage: React.FC = () => {
     );
   }
 
-  // JOINED PHONE EXPERIENCE
   const hasAnswered = Boolean(mySubmission);
   const canViewPhoneScoreboard =
     hasAnswered ||
     roomState?.phase === 'reveal' ||
     roomState?.phase === 'scoreboard' ||
     roomState?.phase === 'finished';
+  const canChat =
+    roomState?.settings.chatEnabled &&
+    (roomState.phase !== 'question' || hasAnswered);
+  const maxWager = Math.max(500, liveMe?.score ?? 0);
+  const wagerLocked = Boolean(roomState?.wagersLocked.includes(myTeam.id));
 
   return (
     <ThemeStage theme={theme}>
+      <ConfettiBurst burstKey={confettiKey} />
       <div style={{ maxWidth: 520, margin: '0 auto', padding: '14px 14px 32px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {/* Compact Team Header */}
         <header className="card-dark" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px' }}>
@@ -218,18 +253,20 @@ export const PlayerPage: React.FC = () => {
               {liveMe && liveMe.streak >= 2 ? ` • 🔥 ${liveMe.streak}x streak` : ''}
             </div>
           </div>
-          {canViewPhoneScoreboard && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => setShowPhoneBoard((v) => !v)}
-            >
-              <Trophy size={15} /> {showPhoneBoard ? 'Hide Board' : 'Scoreboard'}
-            </button>
-          )}
+          {canViewPhoneScoreboard &&
+            roomState?.phase !== 'scoreboard' &&
+            roomState?.phase !== 'finished' && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setShowPhoneBoard((v) => !v)}
+              >
+                <Trophy size={15} /> {showPhoneBoard ? 'Hide' : 'Scoreboard'}
+              </button>
+            )}
         </header>
 
-        {/* Phone Scoreboard Overlay (accessible after answering any question!) */}
+        {/* On-Demand Phone Scoreboard Overlay */}
         {showPhoneBoard && roomState && (
           <section className="card" style={{ padding: 16 }}>
             <h3 style={{ margin: '0 0 10px' }}>Live Scoreboard</h3>
@@ -249,12 +286,6 @@ export const PlayerPage: React.FC = () => {
                   <strong>#{idx + 1}</strong>
                   <AnimalAvatar avatar={t.avatar} size={32} />
                   <span style={{ flex: 1, fontWeight: 700 }}>{t.name}</span>
-                  {t.streak >= 2 && (
-                    <span style={{ fontSize: '0.78rem', color: '#c85a17', fontWeight: 700 }}>
-                      <Flame size={12} style={{ verticalAlign: 'middle' }} />
-                      {t.streak}
-                    </span>
-                  )}
                   <strong>{t.score.toLocaleString()}</strong>
                 </div>
               ))}
@@ -269,6 +300,101 @@ export const PlayerPage: React.FC = () => {
             <p style={{ margin: 0, color: 'var(--text-muted)' }}>
               Look up at the TV to see your mascot. Waiting for Stella to start the show!
             </p>
+          </section>
+        )}
+
+        {/* FINAL WAGER INPUT */}
+        {roomState?.phase === 'wager' && (
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h2 style={{ margin: 0 }}>💰 Final Wager!</h2>
+            {wagerLocked ? (
+              <div style={{ color: '#15803d', fontWeight: 800 }}>
+                ✅ Wager locked! Waiting for other teams...
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitWager} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+                  Wager between <strong>0</strong> and <strong>{maxWager.toLocaleString()}</strong> pts:
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={maxWager}
+                  step={50}
+                  value={Math.min(wagerAmount, maxWager)}
+                  onChange={(e) => setWagerAmount(Number(e.target.value))}
+                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    max={maxWager}
+                    value={Math.min(wagerAmount, maxWager)}
+                    onChange={(e) => setWagerAmount(Number(e.target.value))}
+                  />
+                  <button type="submit" className="btn btn-primary">
+                    Lock Wager
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
+
+        {/* FINAL REVIEW SUSPENSE SCREEN */}
+        {roomState?.phase === 'final_review' && (
+          <section className="all-in-banner">
+            <div style={{ fontSize: '2.2rem' }}>🥁</div>
+            <h2 style={{ fontSize: '1.6rem' }}>Drumroll Please...</h2>
+            <div style={{ fontWeight: 700, marginTop: 4 }}>
+              Stella is reviewing final scores before revealing the Final Podium!
+            </div>
+          </section>
+        )}
+
+        {/* SYNCED SCOREBOARD & FINAL PODIUM ON CONTESTANT PHONES */}
+        {(roomState?.phase === 'scoreboard' || roomState?.phase === 'finished') && (
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ textAlign: 'center' }}>
+              <Trophy size={34} color="#f59e0b" />
+              <h2 style={{ margin: '4px 0 2px' }}>
+                {roomState.phase === 'finished' ? 'Final Podium!' : 'Round Scoreboard'}
+              </h2>
+              <div style={{ fontWeight: 800, color: 'var(--accent)' }}>
+                You finished #{myRank} {myRank === 1 && roomState.phase === 'finished' ? '🏆 Champion!' : ''}
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {roomState.teams.map((t, idx) => (
+                <div
+                  key={t.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    background: t.id === myTeam.id ? '#fff1ee' : '#f7f1e7',
+                    border: t.id === myTeam.id ? '2px solid var(--accent)' : 'none',
+                  }}
+                >
+                  <strong>#{idx + 1}</strong>
+                  <AnimalAvatar avatar={t.avatar} size={38} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 800 }}>{t.name}</div>
+                    {t.streak >= 2 && (
+                      <div style={{ fontSize: '0.76rem', color: '#c85a17', fontWeight: 700 }}>
+                        <Flame size={12} style={{ verticalAlign: 'middle' }} /> {t.streak}x Streak
+                      </div>
+                    )}
+                  </div>
+                  <strong style={{ fontSize: '1.1rem', color: 'var(--accent)' }}>
+                    {t.score.toLocaleString()}
+                  </strong>
+                </div>
+              ))}
+            </div>
           </section>
         )}
 
@@ -325,7 +451,7 @@ export const PlayerPage: React.FC = () => {
           </section>
         )}
 
-        {/* Post-Answer Lock-In Confirmation */}
+        {/* Post-Answer Confirmation */}
         {(roomState?.phase === 'question' || roomState?.phase === 'all_in') && hasAnswered && (
           <section className="card" style={{ textAlign: 'center' }}>
             <div style={{ display: 'inline-flex', padding: 10, borderRadius: '50%', background: '#dcfce7', color: '#15803d', marginBottom: 8 }}>
@@ -335,8 +461,8 @@ export const PlayerPage: React.FC = () => {
               {roomState.phase === 'all_in' ? 'All Answers In!' : 'Answer Sent!'}
             </h2>
             <p style={{ margin: 0, color: 'var(--text-muted)', fontWeight: 600 }}>
-              Speed: <strong>{(mySubmission!.elapsedMs / 1000).toFixed(1)}s</strong> • Tap
-              “Scoreboard” above or change your avatar’s face below!
+              Speed: <strong>{(mySubmission!.elapsedMs / 1000).toFixed(1)}s</strong> • Chat &amp;
+              Scoreboard are now unlocked!
             </p>
           </section>
         )}
@@ -358,10 +484,12 @@ export const PlayerPage: React.FC = () => {
                 }}
               >
                 {mySubmission.pointsAwarded > 0
-                  ? `+${mySubmission.pointsAwarded} points! (Speed +${mySubmission.speedBonus ?? 0}${
-                      mySubmission.streakBonus ? `, Streak +${mySubmission.streakBonus}` : ''
+                  ? `+${mySubmission.pointsAwarded} pts! (${mySubmission.basePoints ?? 0} base + ${mySubmission.speedBonus ?? 0} speed${
+                      mySubmission.streakBonus ? ` + ${mySubmission.streakBonus} streak` : ''
                     })`
-                  : 'Not this round — get the next one!'}
+                  : mySubmission.pointsAwarded < 0
+                  ? `${mySubmission.pointsAwarded} pts (Final Wager)`
+                  : '0 pts this round — get the next one!'}
               </div>
             )}
             {q.answerExplanation && (
@@ -372,10 +500,15 @@ export const PlayerPage: React.FC = () => {
           </section>
         )}
 
-        {/* Live Avatar Expression Switcher (fun anytime after joining!) */}
+        {/* LIVE AVATAR REACTIONS & CONFETTI */}
         <section className="card-dark" style={{ padding: 14 }}>
-          <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: 8, opacity: 0.9 }}>
-            Change Your Avatar’s Face Live on the TV:
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 700, opacity: 0.9 }}>
+              React Live on TV:
+            </span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleConfetti}>
+              <PartyPopper size={14} /> Confetti!
+            </button>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {EXPRESSIONS.map((exp) => (
@@ -389,6 +522,50 @@ export const PlayerPage: React.FC = () => {
               </button>
             ))}
           </div>
+        </section>
+
+        {/* POST-ANSWER CHAT */}
+        <section className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontWeight: 800, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <MessageSquare size={16} /> Team Chat
+          </div>
+          {!canChat ? (
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Lock size={14} />
+              {roomState?.settings.chatEnabled
+                ? 'Submit your answer first to unlock chat!'
+                : 'Host has paused chat.'}
+            </div>
+          ) : (
+            <>
+              <div className="chat-log">
+                {(roomState?.chatMessages ?? []).length === 0 ? (
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                    Say hi to the other teams who finished!
+                  </div>
+                ) : (
+                  roomState!.chatMessages.map((m) => (
+                    <div key={m.id} className={`chat-msg ${m.isHost ? 'host-msg' : ''}`}>
+                      <div>
+                        <strong>{m.senderName}:</strong> {m.text}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <form onSubmit={handleSendChat} style={{ display: 'flex', gap: 6 }}>
+                <input
+                  className="input"
+                  value={chatText}
+                  onChange={(e) => setChatText(e.target.value)}
+                  placeholder="Type a message..."
+                />
+                <button type="submit" className="btn btn-primary btn-sm">
+                  <Send size={14} />
+                </button>
+              </form>
+            </>
+          )}
         </section>
       </div>
     </ThemeStage>

@@ -6,8 +6,9 @@ import { createGameSocket } from '../lib/socket.js';
 import { tvSounds } from '../lib/sound.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
+import { ConfettiBurst } from '../components/ConfettiBurst.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../../shared/themes.js';
-import type { PublicRoomState } from '../../shared/types.js';
+import { EXPRESSIONS, type PublicRoomState, type SoundEffectId } from '../../shared/types.js';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -16,6 +17,7 @@ export const TvPage: React.FC = () => {
   const [state, setState] = useState<PublicRoomState | null>(null);
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(false);
+  const [confettiKey, setConfettiKey] = useState(0);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
@@ -45,6 +47,17 @@ export const TvPage: React.FC = () => {
     });
     socket.on('scoreboard_shown', () => {
       if (!mutedRef.current) tvSounds.scoreboard();
+    });
+    socket.on('sound_effect', (payload: { soundId: SoundEffectId }) => {
+      if (!mutedRef.current && payload?.soundId) {
+        tvSounds.playEffect(payload.soundId);
+      }
+    });
+    socket.on('confetti_burst', () => {
+      setConfettiKey((k) => k + 1);
+    });
+    socket.on('mascot_reacted', () => {
+      if (!mutedRef.current) tvSounds.lockIn();
     });
 
     return () => {
@@ -90,6 +103,7 @@ export const TvPage: React.FC = () => {
 
   return (
     <ThemeStage theme={theme} backgroundOverride={bgOverride}>
+      <ConfettiBurst burstKey={confettiKey} />
       <div className="tv-shell">
         {/* Top Bar */}
         <header className="tv-topbar">
@@ -110,6 +124,9 @@ export const TvPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {q?.doublePoints && state.phase !== 'lobby' && (
               <span className="badge badge-gold">2X DOUBLE POINTS</span>
+            )}
+            {q?.finalWager && state.phase !== 'lobby' && (
+              <span className="badge badge-gold">💰 FINAL WAGER</span>
             )}
             <div className="tv-room-pill">
               <span style={{ fontSize: '0.78rem', opacity: 0.75, letterSpacing: '0.04em' }}>CODE</span>
@@ -184,10 +201,50 @@ export const TvPage: React.FC = () => {
           </section>
         )}
 
+        {/* FINAL WAGER PHASE */}
+        {state.phase === 'wager' && (
+          <section className="card" style={{ textAlign: 'center', padding: 36, maxWidth: 720, margin: '24px auto' }}>
+            <div style={{ fontSize: '3rem' }}>💰</div>
+            <h2 style={{ fontSize: '2.2rem', margin: '8px 0' }}>Final Wager Round!</h2>
+            <p style={{ fontSize: '1.1rem', color: 'var(--text-muted)', margin: '0 0 20px' }}>
+              Place your bets on your phones before the final question appears!
+            </p>
+            <div className="speed-feed" style={{ justifyContent: 'center' }}>
+              {state.teams.map((t) => {
+                const locked = state.wagersLocked.includes(t.id);
+                return (
+                  <div
+                    key={t.id}
+                    className="speed-pill"
+                    style={{
+                      background: locked ? '#dcfce7' : '#f3ede2',
+                      color: locked ? '#14532d' : '#56645c',
+                    }}
+                  >
+                    <AnimalAvatar avatar={t.avatar} size={30} />
+                    <span>{t.name}</span>
+                    <span>{locked ? '✅ Bet Locked' : '⏳ Betting...'}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* HOST FINAL REVIEW SUSPENSE SCREEN */}
+        {state.phase === 'final_review' && (
+          <section className="all-in-banner" style={{ maxWidth: 720, margin: '40px auto', padding: 44 }}>
+            <div style={{ fontSize: '3.2rem' }}>🥁</div>
+            <h2>Drumroll Please...</h2>
+            <div style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: 8 }}>
+              Stella is reviewing the final scores before unveiling the Final Podium!
+            </div>
+          </section>
+        )}
+
         {/* LIVE QUESTION / ALL ANSWERS IN / REVEAL */}
         {(state.phase === 'question' || state.phase === 'all_in' || state.phase === 'reveal') && q && (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 18, flex: 1 }}>
-            {/* Timer Bar */}
             {state.phase === 'question' && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div className="timer-track" style={{ flex: 1 }}>
@@ -210,7 +267,6 @@ export const TvPage: React.FC = () => {
               </div>
             )}
 
-            {/* ALL ANSWERS IN Banner */}
             {state.phase === 'all_in' && (
               <div className="all-in-banner">
                 <h2>🎉 All Answers In!</h2>
@@ -220,7 +276,6 @@ export const TvPage: React.FC = () => {
               </div>
             )}
 
-            {/* Main Question Card */}
             <div className="card" style={{ padding: '26px 28px' }}>
               <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                 <span
@@ -230,6 +285,7 @@ export const TvPage: React.FC = () => {
                   {q.type.replace('_', ' ').toUpperCase()}
                 </span>
                 {q.doublePoints && <span className="badge badge-gold">2X POINTS</span>}
+                {q.finalWager && <span className="badge badge-gold">💰 FINAL WAGER</span>}
               </div>
 
               <h2
@@ -266,7 +322,6 @@ export const TvPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Options for MC / T-F / Picture-Emoji */}
               {q.options && q.options.length > 0 && (
                 <div className="options-grid" style={{ marginTop: 22 }}>
                   {q.options.map((opt, idx) => {
@@ -288,7 +343,6 @@ export const TvPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Short Answer Reveal */}
               {state.phase === 'reveal' && (!q.options || q.options.length === 0) && (
                 <div
                   style={{
@@ -305,7 +359,6 @@ export const TvPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Answer Explanation / Background Info */}
               {state.phase === 'reveal' && q.answerExplanation && (
                 <div className="explanation-box" style={{ marginTop: 18 }}>
                   <strong>Did You Know?</strong> {q.answerExplanation}
@@ -327,11 +380,6 @@ export const TvPage: React.FC = () => {
                   <Zap size={16} />
                   Live Speed Feed ({state.submissions.length} / {state.teams.length})
                 </span>
-                {state.phase === 'reveal' && (
-                  <span style={{ fontSize: '0.85rem', color: 'var(--text-on-dark-muted)' }}>
-                    Faster correct answers earn bonus points!
-                  </span>
-                )}
               </div>
 
               {state.submissions.length === 0 ? (
@@ -352,7 +400,7 @@ export const TvPage: React.FC = () => {
                           <span
                             className={`badge ${sub.pointsAwarded > 0 ? 'badge-green' : 'badge-red'}`}
                           >
-                            {sub.pointsAwarded > 0 ? `+${sub.pointsAwarded}` : '0'}
+                            {sub.pointsAwarded > 0 ? `+${sub.pointsAwarded}` : sub.pointsAwarded}
                           </span>
                         )}
                       </div>
@@ -361,10 +409,32 @@ export const TvPage: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {/* Live Team Mascot Reaction Strip */}
+            {state.teams.length > 0 && (
+              <div className="card-dark">
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, marginBottom: 10, opacity: 0.85 }}>
+                  🎭 Live Team Mascots
+                </div>
+                <div className="mascot-strip">
+                  {state.teams.map((t) => {
+                    const exObj = EXPRESSIONS.find((e) => e.id === t.avatar.expression) ?? EXPRESSIONS[0];
+                    const isReacting = Boolean(t.lastReactAt && Date.now() - t.lastReactAt < 2500);
+                    return (
+                      <div key={t.id} className={`mascot-badge ${isReacting ? 'reacting' : ''}`}>
+                        {isReacting && <span className="react-bubble">{exObj.emoji}</span>}
+                        <AnimalAvatar avatar={t.avatar} size={56} />
+                        <span>{t.name}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </section>
         )}
 
-        {/* SCOREBOARD (Every 3 Rounds + Finale) */}
+        {/* SCOREBOARD (Every 3 Rounds) & FINAL PODIUM */}
         {(state.phase === 'scoreboard' || state.phase === 'finished') && (
           <section style={{ maxWidth: 820, width: '100%', margin: '0 auto' }}>
             <div style={{ textAlign: 'center', marginBottom: 20 }}>

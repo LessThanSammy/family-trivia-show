@@ -1,8 +1,8 @@
 import {
   ANIMALS,
-  type AnimalType,
   type AnswerSubmission,
   type AvatarConfig,
+  type ChatMessage,
   type ExpressionType,
   type GamePhase,
   type HostRoomState,
@@ -10,6 +10,7 @@ import {
   type PublicRoomState,
   type Question,
   type RoomSettings,
+  type SoundEffectId,
   type Team,
 } from '../shared/types.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../shared/themes.js';
@@ -25,6 +26,8 @@ export interface InternalRoom {
   teams: Map<string, Team>;
   socketToTeamId: Map<string, string>;
   submissions: Map<string, AnswerSubmission>;
+  wagers: Map<string, number>;
+  chatMessages: ChatMessage[];
   questionStartedAt: number | null;
   timerRemainingMs: number;
   timerTotalMs: number;
@@ -47,8 +50,6 @@ export class GameEngine {
   ) {
     this.onBroadcast = onBroadcast;
     this.onRoomEvent = onRoomEvent;
-
-    // Authoritative 250ms tick loop for countdown timers
     this.tickInterval = setInterval(() => this.tickTimers(), 250);
   }
 
@@ -81,12 +82,15 @@ export class GameEngine {
         autoRevealWhenAllIn: true,
         enableSpeedBonus: true,
         enableStreaks: true,
+        chatEnabled: true,
       },
       questions: SAMPLE_CHRISTMAS_DECK.map((q) => ({ ...q })),
       currentQuestionIndex: -1,
       teams: new Map(),
       socketToTeamId: new Map(),
       submissions: new Map(),
+      wagers: new Map(),
+      chatMessages: [],
       questionStartedAt: null,
       timerRemainingMs: 0,
       timerTotalMs: 0,
@@ -137,7 +141,6 @@ export class GameEngine {
     const cleanName = teamName.trim().slice(0, 24);
     if (!cleanName) return { error: 'Please enter a team name.' };
 
-    // Reconnect existing team if provided
     if (existingTeamId && room.teams.has(existingTeamId)) {
       const existing = room.teams.get(existingTeamId)!;
       existing.connected = true;
@@ -145,7 +148,6 @@ export class GameEngine {
       return { team: existing };
     }
 
-    // Enforce unique animal per room
     for (const other of room.teams.values()) {
       if (other.avatar.animal === avatar.animal) {
         return {
@@ -227,6 +229,8 @@ export class GameEngine {
     const team = room.teams.get(teamId);
     if (!team) return false;
     team.avatar = { ...team.avatar, expression };
+    team.lastReactAt = Date.now();
+    this.onRoomEvent(room.roomCode, 'mascot_reacted', { teamId, expression });
     return true;
   }
 
@@ -254,22 +258,65 @@ export class GameEngine {
 
     const nextIdx = room.currentQuestionIndex + 1;
     if (nextIdx >= room.questions.length) {
-      room.phase = 'finished';
+      room.phase = 'final_review';
       room.timerRemainingMs = 0;
       return room;
     }
 
     room.currentQuestionIndex = nextIdx;
     const q = room.questions[nextIdx];
-    room.phase = 'question';
     room.submissions.clear();
+    room.wagers.clear();
     room.lastRevealDelta = {};
+
+    if (q.finalWager) {
+      room.phase = 'wager';
+      room.timerRemainingMs = 0;
+      room.timerTotalMs = q.timerSec * 1000;
+      room.timerPaused = true;
+      // Bots auto-place wagers
+      for (const team of room.teams.values()) {
+        if (!team.isBot) continue;
+        const maxWager = Math.max(500, team.score);
+        room.wagers.set(team.id, Math.round((maxWager * 0.5) / 50) * 50);
+      }
+      return room;
+    }
+
+    return this.beginActiveQuestion(room, q);
+  }
+
+  beginWagerQuestion(roomCode: string): InternalRoom | undefined {
+    const room = this.getRoom(roomCode);
+    if (!room || room.phase !== 'wager') return undefined;
+    const q = room.questions[room.currentQuestionIndex];
+    if (!q) return undefined;
+    return this.beginActiveQuestion(room, q);
+  }
+
+  submitWager(roomCode: string, teamId: string, amount: number): { ok: boolean; error?: string } {
+    const room = this.getRoom(roomCode);
+    if (!room || room.phase !== 'wager') return { ok: false, error: 'Wagers are closed.' };
+    const team = room.teams.get(teamId);
+    if (!team) return { ok: false, error: 'Team not found.' };
+    const maxWager = Math.max(500, team.score);
+    const clean = Math.max(0, Math.min(maxWager, Math.round(amount)));
+    room.wagers.set(teamId, clean);
+
+    const activeTeams = Array.from(room.teams.values()).filter((t) => t.connected || t.isBot);
+    if (activeTeams.length > 0 && activeTeams.every((t) => room.wagers.has(t.id))) {
+      const q = room.questions[room.currentQuestionIndex];
+      if (q) this.beginActiveQuestion(room, q);
+    }
+    return { ok: true };
+  }
+
+  private beginActiveQuestion(room: InternalRoom, q: Question): InternalRoom {
+    room.phase = 'question';
     room.timerTotalMs = q.timerSec * 1000;
     room.timerRemainingMs = q.timerSec * 1000;
     room.timerPaused = false;
     room.questionStartedAt = Date.now();
-
-    // Schedule bot submissions if any bot teams exist
     this.scheduleBotAnswers(room, q);
     return room;
   }
@@ -323,11 +370,7 @@ export class GameEngine {
     if (!team) return { ok: false, error: 'Team not found.' };
     if (room.submissions.has(teamId)) return { ok: false, error: 'Already answered!' };
 
-    const elapsedMs = Math.max(
-      100,
-      room.timerTotalMs - room.timerRemainingMs
-    );
-
+    const elapsedMs = Math.max(100, room.timerTotalMs - room.timerRemainingMs);
     const sub: AnswerSubmission = {
       teamId,
       teamName: team.name,
@@ -342,7 +385,6 @@ export class GameEngine {
         sub.answer.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase();
       sub.grade = isRight ? 'correct' : 'wrong';
     } else if (q && q.type === 'short_answer') {
-      // Auto-suggest exact match as correct, otherwise leave for host grading
       if (sub.answer.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase()) {
         sub.grade = 'correct';
       }
@@ -355,7 +397,6 @@ export class GameEngine {
       elapsedMs,
     });
 
-    // Check if ALL active teams have answered!
     const activeTeams = Array.from(room.teams.values()).filter((t) => t.connected || t.isBot);
     if (activeTeams.length > 0 && activeTeams.every((t) => room.submissions.has(t.id))) {
       this.triggerAllAnswersIn(room);
@@ -374,7 +415,6 @@ export class GameEngine {
     });
 
     const q = room.questions[room.currentQuestionIndex];
-    // For short_answer with ungraded items, wait for host to grade before auto-revealing
     const hasUngraded = Array.from(room.submissions.values()).some((s) => !s.grade);
     if (room.settings.autoRevealWhenAllIn && !(q?.type === 'short_answer' && hasUngraded)) {
       if (room.autoRevealTimeout) clearTimeout(room.autoRevealTimeout);
@@ -421,6 +461,22 @@ export class GameEngine {
 
     for (const team of room.teams.values()) {
       const sub = room.submissions.get(team.id);
+
+      if (q.finalWager) {
+        const wager = room.wagers.get(team.id) ?? 0;
+        const isRight = sub?.grade === 'correct';
+        const delta = isRight ? wager : -wager;
+        team.score = Math.max(0, team.score + delta);
+        if (sub) {
+          sub.pointsAwarded = delta;
+          sub.basePoints = delta;
+          sub.speedBonus = 0;
+          sub.streakBonus = 0;
+        }
+        room.lastRevealDelta[team.id] = delta;
+        continue;
+      }
+
       if (!sub) {
         team.streak = 0;
         room.lastRevealDelta[team.id] = 0;
@@ -431,6 +487,7 @@ export class GameEngine {
       if (grade === 'wrong') {
         team.streak = 0;
         sub.pointsAwarded = 0;
+        sub.basePoints = 0;
         sub.speedBonus = 0;
         sub.streakBonus = 0;
         room.lastRevealDelta[team.id] = 0;
@@ -446,11 +503,7 @@ export class GameEngine {
         ? Math.round((grade === 'correct' ? 200 : 100) * remainingRatio)
         : 0;
 
-      if (grade === 'correct') {
-        team.streak += 1;
-      } else {
-        team.streak = 0;
-      }
+      team.streak = grade === 'correct' ? team.streak + 1 : 0;
 
       const streakBonus =
         room.settings.enableStreaks && team.streak >= 2
@@ -460,14 +513,13 @@ export class GameEngine {
       const total = (base + speedBonus + streakBonus) * multiplier;
       team.score += total;
       sub.pointsAwarded = total;
+      sub.basePoints = base * multiplier;
       sub.speedBonus = speedBonus * multiplier;
       sub.streakBonus = streakBonus * multiplier;
       room.lastRevealDelta[team.id] = total;
     }
 
-    this.onRoomEvent(room.roomCode, 'answer_revealed', {
-      questionId: q.id,
-    });
+    this.onRoomEvent(room.roomCode, 'answer_revealed', { questionId: q.id });
     return room;
   }
 
@@ -482,13 +534,89 @@ export class GameEngine {
       room.settings.scoreboardEveryNRounds > 0 &&
       q.round % room.settings.scoreboardEveryNRounds === 0;
 
-    if (room.phase === 'reveal' && (isScoreboardRound || isLastQuestion)) {
-      room.phase = isLastQuestion ? 'finished' : 'scoreboard';
-      this.onRoomEvent(room.roomCode, 'scoreboard_shown', { finished: isLastQuestion });
+    if (room.phase === 'reveal' && isLastQuestion) {
+      room.phase = 'final_review';
+      this.onRoomEvent(room.roomCode, 'sound_effect', { soundId: 'drumroll' as SoundEffectId });
+      return room;
+    }
+
+    if (room.phase === 'reveal' && isScoreboardRound) {
+      room.phase = 'scoreboard';
+      this.onRoomEvent(room.roomCode, 'scoreboard_shown', { finished: false });
       return room;
     }
 
     return this.startNextQuestion(roomCode);
+  }
+
+  publishFinalPodium(roomCode: string): InternalRoom | undefined {
+    const room = this.getRoom(roomCode);
+    if (!room) return undefined;
+    room.phase = 'finished';
+    this.onRoomEvent(room.roomCode, 'scoreboard_shown', { finished: true });
+    this.onRoomEvent(room.roomCode, 'sound_effect', { soundId: 'fanfare' as SoundEffectId });
+    this.onRoomEvent(room.roomCode, 'confetti_burst', { from: 'Host' });
+    return room;
+  }
+
+  adjustScore(roomCode: string, teamId: string, delta: number): InternalRoom | undefined {
+    const room = this.getRoom(roomCode);
+    if (!room) return undefined;
+    const team = room.teams.get(teamId);
+    if (!team || !Number.isFinite(delta)) return undefined;
+    team.score = Math.max(0, team.score + Math.round(delta));
+    return room;
+  }
+
+  sendChatMessage(
+    roomCode: string,
+    senderId: string,
+    senderName: string,
+    isHost: boolean,
+    text: string
+  ): { ok: boolean; error?: string } {
+    const room = this.getRoom(roomCode);
+    if (!room) return { ok: false, error: 'Room not found' };
+    if (!isHost && !room.settings.chatEnabled) {
+      return { ok: false, error: 'Host has paused chat.' };
+    }
+    if (!isHost && room.phase === 'question' && !room.submissions.has(senderId)) {
+      return { ok: false, error: 'Answer the question first to unlock chat!' };
+    }
+    const clean = text.trim().slice(0, 180);
+    if (!clean) return { ok: false, error: 'Empty message' };
+
+    room.chatMessages.push({
+      id: `msg_${Math.random().toString(36).slice(2, 9)}`,
+      senderId,
+      senderName,
+      isHost,
+      text: clean,
+      timestamp: Date.now(),
+    });
+    if (room.chatMessages.length > 60) {
+      room.chatMessages = room.chatMessages.slice(-60);
+    }
+    return { ok: true };
+  }
+
+  deleteChatMessage(roomCode: string, messageId: string): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room) return false;
+    room.chatMessages = room.chatMessages.filter((m) => m.id !== messageId);
+    return true;
+  }
+
+  triggerSound(roomCode: string, soundId: SoundEffectId) {
+    this.onRoomEvent(roomCode, 'sound_effect', { soundId });
+    if (soundId === 'confetti') {
+      this.onRoomEvent(roomCode, 'confetti_burst', { from: 'Host' });
+    }
+  }
+
+  triggerConfetti(roomCode: string, from: string) {
+    this.onRoomEvent(roomCode, 'confetti_burst', { from });
+    this.onRoomEvent(roomCode, 'sound_effect', { soundId: 'confetti' as SoundEffectId });
   }
 
   showScoreboard(roomCode: string): InternalRoom | undefined {
@@ -513,28 +641,41 @@ export class GameEngine {
   getPublicState(room: InternalRoom): PublicRoomState {
     const q = room.questions[room.currentQuestionIndex] ?? null;
     const canReveal =
-      room.phase === 'reveal' || room.phase === 'scoreboard' || room.phase === 'finished';
+      room.phase === 'reveal' ||
+      room.phase === 'scoreboard' ||
+      room.phase === 'final_review' ||
+      room.phase === 'finished';
 
-    const currentQuestion: PublicQuestion | null = q
-      ? {
-          id: q.id,
-          round: q.round,
-          type: q.type,
-          question: q.question,
-          media: q.media,
-          options: q.options,
-          timerSec: q.timerSec,
-          doublePoints: q.doublePoints,
-          finalWager: q.finalWager,
-          questionBackground: q.questionBackground,
-          ...(canReveal
-            ? {
-                correctAnswer: q.correctAnswer,
-                answerExplanation: q.answerExplanation,
-              }
-            : {}),
-        }
-      : null;
+    const currentQuestion: PublicQuestion | null =
+      q && room.phase !== 'wager'
+        ? {
+            id: q.id,
+            round: q.round,
+            type: q.type,
+            question: q.question,
+            media: q.media,
+            options: q.options,
+            timerSec: q.timerSec,
+            doublePoints: q.doublePoints,
+            finalWager: q.finalWager,
+            questionBackground: q.questionBackground,
+            ...(canReveal
+              ? {
+                  correctAnswer: q.correctAnswer,
+                  answerExplanation: q.answerExplanation,
+                }
+              : {}),
+          }
+        : q && room.phase === 'wager'
+        ? {
+            id: q.id,
+            round: q.round,
+            type: q.type,
+            question: 'Final Wager Round — Place Your Bet!',
+            timerSec: q.timerSec,
+            finalWager: true,
+          }
+        : null;
 
     const teams = Array.from(room.teams.values()).sort((a, b) => b.score - a.score);
     const submissions = Array.from(room.submissions.values())
@@ -548,6 +689,7 @@ export class GameEngine {
               answer: s.answer,
               grade: s.grade,
               pointsAwarded: s.pointsAwarded,
+              basePoints: s.basePoints,
               speedBonus: s.speedBonus,
               streakBonus: s.streakBonus,
             }
@@ -567,8 +709,10 @@ export class GameEngine {
       timerRemainingMs: room.timerRemainingMs,
       timerTotalMs: room.timerTotalMs,
       timerPaused: room.timerPaused,
+      wagersLocked: Array.from(room.wagers.keys()),
       submissions,
       lastRevealDelta: room.lastRevealDelta,
+      chatMessages: room.chatMessages,
     };
   }
 
@@ -580,6 +724,7 @@ export class GameEngine {
       hostSubmissions: Array.from(room.submissions.values()).sort(
         (a, b) => a.elapsedMs - b.elapsedMs
       ),
+      wagers: Object.fromEntries(room.wagers.entries()),
     };
   }
 }
