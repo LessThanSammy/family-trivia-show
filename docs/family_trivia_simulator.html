@@ -1,0 +1,1589 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Trivia Show — Phase 2 Interactive Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #132a1e;
+      --bg-surface: #1c3b2b;
+      --bg-card: #fffaf2;
+      --text-primary: #1c2420;
+      --text-muted: #56645c;
+      --text-on-dark: #f8f5ef;
+      --accent: #c8342b;
+      --accent-secondary: #d99b26;
+      --font-display: 'Fredoka', system-ui, sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; font-family: var(--font-body); background: #0f1b15; color: var(--text-on-dark); min-height: 100vh; }
+    h1, h2, h3, .font-display { font-family: var(--font-display); margin: 0; }
+    button, input, select { font-family: inherit; }
+
+    .sim-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 16px; background: #162920; border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .sim-grid {
+      display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; padding: 12px;
+      max-width: 1480px; margin: 0 auto;
+    }
+    @media (max-width: 960px) { .sim-grid { grid-template-columns: 1fr; } }
+    .phones-row {
+      grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    @media (max-width: 780px) { .phones-row { grid-template-columns: 1fr; } }
+
+    .pane {
+      border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12);
+      background: var(--bg-primary); display: flex; flex-direction: column;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.28);
+    }
+    .pane-head {
+      padding: 8px 14px; background: rgba(0,0,0,0.34); font-size: 0.82rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .pane-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: var(--bg-card); color: var(--text-primary); border-radius: 16px;
+      padding: 16px; box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    }
+    .card-dark {
+      background: var(--bg-surface); color: var(--text-on-dark); border-radius: 14px;
+      padding: 12px 14px; border: 1px solid rgba(255,255,255,0.09);
+    }
+    .btn {
+      border: none; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: 0.86rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.1s ease, filter 0.14s ease;
+    }
+    .btn:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+    .btn-secondary { background: var(--accent-secondary); color: #1c1917; box-shadow: 0 3px 0 rgba(0,0,0,0.2); }
+    .btn-light { background: #ede6da; color: var(--text-primary); }
+    .btn-ghost { background: rgba(255,255,255,0.12); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+
+    .input {
+      width: 100%; padding: 9px 12px; border-radius: 10px; border: 2px solid #d8cfc2;
+      background: #ffffff; color: #1c2420; color-scheme: light;
+      font-weight: 700; font-size: 0.9rem;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 800; background: rgba(255,255,255,0.14);
+    }
+    .badge-gold { background: #f59e0b; color: #1c1917; }
+    .badge-green { background: #15803d; color: #fff; }
+    .badge-red { background: #dc2626; color: #fff; }
+
+    .timer-track { width: 100%; height: 12px; border-radius: 999px; background: rgba(255,255,255,0.2); overflow: hidden; }
+    .timer-fill { height: 100%; background: var(--accent-secondary); transition: width 0.2s linear; }
+    .timer-fill.urgent { background: #ef4444; }
+
+    .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .opt-tile {
+      display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px;
+      border: none; color: #fff; font-weight: 700; font-size: 0.9rem; text-align: left; cursor: pointer;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.22);
+    }
+    .opt-0 { background: #c8342b; } .opt-1 { background: #1d6396; }
+    .opt-2 { background: #c97a16; } .opt-3 { background: #1f7a4c; }
+    .opt-tile.dim { opacity: 0.32; }
+    .opt-tile.win { box-shadow: 0 0 0 3px #fff, 0 6px 16px rgba(0,0,0,0.35); }
+    .opt-letter {
+      width: 26px; height: 26px; border-radius: 8px; background: rgba(0,0,0,0.22);
+      display: flex; align-items: center; justify-content: center; font-family: var(--font-display); flex-shrink: 0;
+    }
+
+    .avatar-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .avatar-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px;
+      border-radius: 10px; border: 2px solid #e2d9cb; background: #fff; cursor: pointer;
+      font-size: 0.7rem; font-weight: 700; color: var(--text-primary);
+    }
+    .avatar-btn.sel { border-color: var(--accent); background: #fff1ee; }
+    .avatar-btn:disabled { opacity: 0.4; cursor: not-allowed; background: #eee; }
+
+    .speed-feed { display: flex; flex-wrap: wrap; gap: 8px; }
+    .speed-pill {
+      display: inline-flex; align-items: center; gap: 6px; background: #fffaf2; color: #1c2420;
+      padding: 5px 11px; border-radius: 999px; font-weight: 700; font-size: 0.84rem;
+    }
+    .all-in {
+      text-align: center; padding: 18px; border-radius: 16px; background: var(--accent-secondary); color: #1c1917;
+    }
+    .explain {
+      background: #fef6e4; color: #292118; border-left: 5px solid var(--accent-secondary);
+      border-radius: 10px; padding: 12px 14px; font-size: 0.9rem; line-height: 1.45;
+    }
+    .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+    .roster-chip {
+      background: var(--bg-card); color: var(--text-primary); border-radius: 14px; padding: 10px;
+      text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; font-size: 0.84rem;
+    }
+    .score-row {
+      display: flex; align-items: center; gap: 10px; background: var(--bg-card); color: var(--text-primary);
+      padding: 10px 14px; border-radius: 14px; margin-bottom: 8px;
+    }
+    .mascot-strip { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .mascot-badge {
+      position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      background: rgba(255,250,242,0.96); color: #1c2420; padding: 8px 10px; border-radius: 14px;
+      font-size: 0.76rem; font-weight: 800; box-shadow: 0 6px 14px rgba(0,0,0,0.2);
+    }
+    .mascot-badge.reacting {
+      animation: mascotBounce 0.45s cubic-bezier(0.2, 0.95, 0.35, 1.3);
+      box-shadow: 0 0 0 3px var(--accent-secondary), 0 8px 18px rgba(0,0,0,0.28);
+    }
+    .react-bubble {
+      position: absolute; top: -12px; right: -8px; background: #fff; border-radius: 999px;
+      padding: 2px 6px; font-size: 1rem; box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+    }
+    @keyframes mascotBounce {
+      0% { transform: scale(1) translateY(0); }
+      40% { transform: scale(1.16) translateY(-8px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+    .chat-log {
+      max-height: 130px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+      padding: 8px; background: #f7f1e7; border-radius: 10px;
+    }
+    .chat-msg {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      background: #fff; color: #1c2420; padding: 6px 9px; border-radius: 8px; font-size: 0.82rem;
+    }
+    .chat-msg.host-msg { background: #fef3c7; border-left: 4px solid #d97706; }
+    .confirm-bar {
+      background: #fef2f2; border: 2px solid #dc2626; color: #7f1d1d; border-radius: 12px;
+      padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      font-size: 0.85rem;
+    }
+    #confetti-root { position: fixed; inset: 0; pointer-events: none; z-index: 99; overflow: hidden; }
+    .c-piece {
+      position: absolute; top: -14px; width: 10px; height: 15px; border-radius: 3px;
+      animation: cDrop 1.9s ease-in forwards;
+    }
+    @keyframes cDrop {
+      0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(520deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="confetti-root"></div>
+  <div id="app"></div>
+  <script>
+    const THEMES = {
+      christmas: { id: 'christmas', name: 'Christmas Trivia', title: "Stella's Christmas Trivia", logo: '🎄', bg: '#132a1e', surf: '#1c3b2b', acc: '#c8342b', sec: '#d99b26', colors: ['#15803d', '#c8342b', '#f3f4f6', '#94a3b8', '#d99b26'] },
+      thanksgiving: { id: 'thanksgiving', name: 'Thanksgiving Trivia', title: "Stella's Thanksgiving Trivia", logo: '🦃', bg: '#3a1f14', surf: '#4d2a1b', acc: '#c85a17', sec: '#d69e2e', colors: ['#8b5a34', '#b91c1c', '#d95f18', '#eab308'] },
+      birthday: { id: 'birthday', name: 'Birthday Bash', title: 'Birthday Bash Trivia', logo: '🎂', bg: '#10344c', surf: '#174868', acc: '#e85d4a', sec: '#f2b705', colors: ['#e85d4a', '#0284c7', '#f2b705', '#10b981', '#db2777'] },
+      classic: { id: 'classic', name: 'Classic Game Show', title: 'Family Trivia Show', logo: '🎙️', bg: '#12263a', surf: '#1b3854', acc: '#d97706', sec: '#0f766e', colors: ['#c8342b', '#1d6396', '#d97706', '#15803d', '#0f766e'] },
+    };
+    const OVERFLOW_COLORS = ['#0d9488', '#b45309', '#be123c', '#1d4ed8', '#4d7c0f', '#0369a1', '#9f1239', '#ca8a04'];
+
+    const DECK = [
+      { id: 'q1', round: 1, type: 'multiple_choice', question: 'Which department store originally created Rudolph the Red-Nosed Reindeer in 1939?', options: ['Macy’s', 'Montgomery Ward', 'Sears', 'Bloomingdale’s'], answer: 'Montgomery Ward', explanation: 'Copywriter Robert L. May wrote Rudolph as a coloring book giveaway for Montgomery Ward shoppers in 1939 — over 2.4 million copies were handed out!', timer: 25, note: 'Ask if anyone remembers the 1964 stop-motion special!' },
+      { id: 'q2', round: 2, type: 'picture_emoji', question: 'Name this classic holiday movie from the emoji clue!', media: '👦🏠😱🪜🎨🎄', options: ['Elf', 'Home Alone', 'The Polar Express', 'The Santa Clause'], answer: 'Home Alone', explanation: 'Released in 1990, Home Alone held the Guinness World Record as the highest-grossing live-action comedy for over 20 years.', timer: 20, bg: 'linear-gradient(135deg, #1b3a4b 0%, #7f2929 100%)', note: 'Ask which booby trap would hurt the most!' },
+      { id: 'q3', round: 3, type: 'true_false', question: 'True or False: "Jingle Bells" was originally written for Thanksgiving, not Christmas.', options: ['True', 'False'], answer: 'True', explanation: 'James Lord Pierpont published "The One Horse Open Sleigh" in 1857 for Thanksgiving — and it was also the first song ever played in space!', timer: 20, note: 'After this question, the TV & Phones both show the Round 3 Scoreboard!' },
+      { id: 'q4', round: 4, type: 'multiple_choice', question: 'In "Elf," what are the four main food groups according to Buddy?', options: ['Candy, candy canes, candy corns, and syrup', 'Cookies, cocoa, gingerbread, and frosting', 'Sugar, spice, peppermint, and maple', 'Fudge, marshmallows, icing, and sprinkles'], answer: 'Candy, candy canes, candy corns, and syrup', explanation: 'Will Ferrell actually ate real spaghetti covered in candy and maple syrup during filming!', timer: 25, doublePoints: true, bg: 'linear-gradient(135deg, #14532d 0%, #991b1b 100%)', note: 'DOUBLE POINTS QUESTION!' },
+      { id: 'q5', round: 5, type: 'short_answer', question: 'What country started the tradition of decorating a Christmas tree?', answer: 'Germany', explanation: 'The modern Christmas tree tradition began in 16th-century Germany with apples, nuts, and candles.', timer: 30, note: 'Short answer! Grade Correct, Partial, or Wrong for each team.' },
+      { id: 'q6', round: 6, type: 'multiple_choice', question: 'How many total gifts are given across all 12 verses of "The Twelve Days of Christmas"?', options: ['78', '144', '364', '365'], answer: '364', explanation: 'Counting repeated gifts on every new day adds up to 364 — almost one gift for every day of the year!', timer: 30, finalWager: true, note: 'FINAL WAGER! Then you enter Final Review before publishing the Final Podium!' },
+    ];
+
+    const ANIMALS = [
+      { id: 'reindeer', label: 'Reindeer', themeOnly: 'christmas', fur: '#8d5524', muzzle: '#f5e6d3' },
+      { id: 'turkey', label: 'Turkey', themeOnly: 'thanksgiving', fur: '#7c4a24', muzzle: '#b07543' },
+      { id: 'fox', label: 'Fox', fur: '#e06324', muzzle: '#fff5e9' },
+      { id: 'bear', label: 'Bear', fur: '#8b5a34', muzzle: '#e5c6a8' },
+      { id: 'cat', label: 'Cat', fur: '#f2a83b', muzzle: '#fff6e3' },
+      { id: 'dog', label: 'Dog', fur: '#b97d4b', muzzle: '#f7e5d0' },
+      { id: 'bunny', label: 'Bunny', fur: '#efe9e2', muzzle: '#ffffff' },
+      { id: 'owl', label: 'Owl', fur: '#7c6652', muzzle: '#f5efe6' },
+      { id: 'penguin', label: 'Penguin', fur: '#23303d', muzzle: '#ffffff' },
+      { id: 'panda', label: 'Panda', fur: '#ffffff', muzzle: '#ffffff' },
+      { id: 'frog', label: 'Frog', fur: '#4aa045', muzzle: '#d5f0b8' },
+      { id: 'lion', label: 'Lion', fur: '#e5a432', muzzle: '#fdf0d2' },
+    ];
+    function themeAnimals() { return ANIMALS.filter(a => !a.themeOnly || a.themeOnly === state.themeId); }
+    function seasonalHatLabel() {
+      if (state.themeId === 'christmas') return 'Santa Hat';
+      if (state.themeId === 'thanksgiving') return 'Pilgrim Hat';
+      if (state.themeId === 'birthday') return 'Party Hat';
+      return 'Baseball Cap';
+    }
+    const ACCS = ['none', 'seasonal_hat', 'crown', 'glasses', 'bow'];
+    const CLOTHES = ['none', 'hoodie', 'sweater', 'scarf', 'bowtie', 'cape'];
+    const EXPS = [
+      { id: 'happy', e: '😊' }, { id: 'thinking', e: '🤔' }, { id: 'shocked', e: '😮' },
+      { id: 'smug', e: '😎' }, { id: 'cheering', e: '🥳' }, { id: 'nervous', e: '😅' },
+      { id: 'mad', e: '😠' },
+    ];
+    const SOUNDS = [
+      { id: 'drumroll', label: '🥁 Drumroll' },
+      { id: 'applause', label: '👏 Applause' },
+      { id: 'buzzer', label: '❌ Buzzer' },
+      { id: 'airhorn', label: '📯 Airhorn' },
+      { id: 'fanfare', label: '🎺 Fanfare' },
+      { id: 'confetti', label: '🎉 Confetti!' },
+    ];
+    const LETTERS = ['A', 'B', 'C', 'D'];
+
+    function svgAvatar(av, size = 60) {
+      const a = av.animal || 'fox';
+      const acc = av.color || '#c8342b';
+      const exp = av.expression || 'happy';
+      const eyeY = a === 'frog' ? 29 : a === 'owl' ? 43 : 45;
+      const lx = a === 'frog' ? 35 : 40;
+      const rx = a === 'frog' ? 65 : 60;
+      const isPanda = a === 'panda';
+      const pFill = isPanda ? '#fff' : '#18181b';
+
+      const hasSleeves = av.clothing === 'hoodie' || av.clothing === 'sweater';
+      let body = '';
+      if (a === 'penguin') {
+        body = `${!hasSleeves
+          ? `<ellipse cx="22" cy="78" rx="7" ry="15" transform="rotate(24 22 78)" fill="#1f2a36" stroke="#18181b" stroke-width="2"/><ellipse cx="78" cy="78" rx="7" ry="15" transform="rotate(-24 78 78)" fill="#1f2a36" stroke="#18181b" stroke-width="2"/>`
+          : `<ellipse cx="15" cy="90" rx="5" ry="4" transform="rotate(35 15 90)" fill="#1f2a36" stroke="#18181b" stroke-width="1.6"/><ellipse cx="85" cy="90" rx="5" ry="4" transform="rotate(-35 85 90)" fill="#1f2a36" stroke="#18181b" stroke-width="1.6"/>`}
+          <ellipse cx="50" cy="79" rx="23" ry="20" fill="#23303d" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="50" cy="82" rx="15" ry="16" fill="#fff"/>
+          <ellipse cx="39" cy="95" rx="7" ry="3.5" fill="#f59e0b" stroke="#18181b" stroke-width="1.4"/>
+          <ellipse cx="61" cy="95" rx="7" ry="3.5" fill="#f59e0b" stroke="#18181b" stroke-width="1.4"/>`;
+      } else if (a === 'owl') {
+        body = `${!hasSleeves
+          ? `<path d="M27 68 Q14 78 24 92 Q32 88 32 76 Z" fill="#5c4a3c" stroke="#18181b" stroke-width="2"/><path d="M73 68 Q86 78 76 92 Q68 88 68 76 Z" fill="#5c4a3c" stroke="#18181b" stroke-width="2"/>`
+          : ''}
+          <ellipse cx="50" cy="78" rx="22" ry="19" fill="#7c6652" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="50" cy="81" rx="14" ry="14" fill="#efe6d8"/>
+          <path d="M43 76 L46 79 L49 76 M51 76 L54 79 L57 76 M46 83 L50 86 L54 83" fill="none" stroke="#9b836b" stroke-width="1.8" stroke-linecap="round"/>`;
+      } else if (a === 'frog') {
+        body = `<ellipse cx="50" cy="81" rx="24" ry="17" fill="#4aa045" stroke="#18181b" stroke-width="2"/><ellipse cx="50" cy="84" rx="15" ry="12" fill="#d5f0b8"/>`;
+      } else if (a === 'panda') {
+        body = `<ellipse cx="50" cy="81" rx="24" ry="18" fill="#fff" stroke="#18181b" stroke-width="2"/><path d="M26 73 Q50 67 74 73 L76 83 Q50 77 24 83 Z" fill="#1f2328"/>`;
+      } else if (a === 'turkey') {
+        body = `<ellipse cx="26" cy="54" rx="9" ry="20" transform="rotate(-38 26 54)" fill="#c8342b" stroke="#18181b" stroke-width="1.8"/>
+          <ellipse cx="38" cy="46" rx="9" ry="22" transform="rotate(-18 38 46)" fill="#d97706" stroke="#18181b" stroke-width="1.8"/>
+          <ellipse cx="50" cy="43" rx="9" ry="23" fill="#eab308" stroke="#18181b" stroke-width="1.8"/>
+          <ellipse cx="62" cy="46" rx="9" ry="22" transform="rotate(18 62 46)" fill="#d97706" stroke="#18181b" stroke-width="1.8"/>
+          <ellipse cx="74" cy="54" rx="9" ry="20" transform="rotate(38 74 54)" fill="#c8342b" stroke="#18181b" stroke-width="1.8"/>
+          <ellipse cx="50" cy="80" rx="23" ry="18" fill="#7c4a24" stroke="#18181b" stroke-width="2"/><ellipse cx="50" cy="83" rx="13" ry="12" fill="#b07543"/>`;
+      } else {
+        const pal = ANIMALS.find(x => x.id === a) || ANIMALS[0];
+        body = `<ellipse cx="50" cy="82" rx="${a === 'bear' ? 26 : 22}" ry="17" fill="${pal.fur}" stroke="#18181b" stroke-width="2"/><ellipse cx="50" cy="84" rx="13" ry="12" fill="${pal.muzzle}"/>`;
+      }
+
+      let cloth = '';
+      if (av.clothing === 'hoodie') {
+        cloth = `<path d="M29 70 L15 84 L23 91 L32 80 Z" fill="${acc}" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M71 70 L85 84 L77 91 L68 80 Z" fill="${acc}" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
+          <line x1="17" y1="84" x2="23" y2="89" stroke="#fff" stroke-width="2"/><line x1="83" y1="84" x2="77" y2="89" stroke="#fff" stroke-width="2"/>
+          <path d="M27 71 Q50 63 73 71 L74 96 L26 96 Z" fill="${acc}" stroke="#18181b" stroke-width="2"/>
+          <path d="M35 68 Q50 75 65 68" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="3" stroke-linecap="round"/>
+          <line x1="44" y1="71" x2="43" y2="82" stroke="#fff" stroke-width="2"/><line x1="56" y1="71" x2="57" y2="82" stroke="#fff" stroke-width="2"/>
+          <path d="M37 86 L63 86 L66 95 L34 95 Z" fill="rgba(0,0,0,0.16)" stroke="#18181b" stroke-width="1.4"/>`;
+      } else if (av.clothing === 'sweater') {
+        cloth = `<path d="M28 71 L16 85 L24 91 L32 80 Z" fill="${acc}" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M72 71 L84 85 L76 91 L68 80 Z" fill="${acc}" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M27 71 Q50 64 73 71 L74 96 L26 96 Z" fill="${acc}" stroke="#18181b" stroke-width="2"/>
+          <path d="M36 68 Q50 74 64 68" fill="none" stroke="#fff" stroke-width="3"/>
+          <polyline points="29,82 35,78 41,82 47,78 53,82 59,78 65,82 71,78" fill="none" stroke="#fff" stroke-width="2.4"/>`;
+      } else if (av.clothing === 'scarf') {
+        cloth = `<rect x="30" y="64" width="40" height="10" rx="5" fill="${acc}" stroke="#18181b" stroke-width="1.8"/>
+          <line x1="36" y1="69" x2="64" y2="69" stroke="rgba(255,255,255,0.55)" stroke-width="2" stroke-dasharray="5 4"/>
+          <rect x="55" y="72" width="11" height="17" rx="3" fill="${acc}" stroke="#18181b" stroke-width="1.8"/>
+          <line x1="57" y1="89" x2="57" y2="94" stroke="#fff" stroke-width="1.8"/><line x1="60.5" y1="89" x2="60.5" y2="94" stroke="#fff" stroke-width="1.8"/><line x1="64" y1="89" x2="64" y2="94" stroke="#fff" stroke-width="1.8"/>`;
+      } else if (av.clothing === 'bowtie') {
+        cloth = `<polygon points="38,67 50,73 43,77" fill="#fff" stroke="#18181b" stroke-width="1.3"/><polygon points="62,67 50,73 57,77" fill="#fff" stroke="#18181b" stroke-width="1.3"/>
+          <polygon points="50,73 39,67 39,79" fill="${acc}" stroke="#18181b" stroke-width="1.4"/><polygon points="50,73 61,67 61,79" fill="${acc}" stroke="#18181b" stroke-width="1.4"/>`;
+      } else if (av.clothing === 'cape') {
+        cloth = `<path d="M35 68 Q50 73 65 68" fill="none" stroke="#f59e0b" stroke-width="2.5"/><circle cx="50" cy="71" r="4" fill="#f59e0b" stroke="#18181b" stroke-width="1.4"/>`;
+      }
+
+      let head = '';
+      if (a === 'owl') {
+        head = `<polygon points="27,32 28,17 41,28" fill="#5c4a3c" stroke="#18181b" stroke-width="2"/><polygon points="73,32 72,17 59,28" fill="#5c4a3c" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="50" cy="45" rx="23" ry="20" fill="#7c6652" stroke="#18181b" stroke-width="2"/>
+          <circle cx="40" cy="44" r="10.5" fill="#f5efe6" stroke="#5c4a3c" stroke-width="1.4"/><circle cx="60" cy="44" r="10.5" fill="#f5efe6" stroke="#5c4a3c" stroke-width="1.4"/>`;
+      } else if (a === 'penguin') {
+        head = `<ellipse cx="50" cy="45" rx="21" ry="21" fill="#23303d" stroke="#18181b" stroke-width="2"/>
+          <path d="M50 38 C42 30 31 36 33 49 C35 59 44 64 50 64 C56 64 65 59 67 49 C69 36 58 30 50 38 Z" fill="#fff"/>`;
+      } else if (a === 'frog') {
+        head = `<ellipse cx="50" cy="49" rx="26" ry="16" fill="#4aa045" stroke="#18181b" stroke-width="2"/>
+          <circle cx="35" cy="30" r="10.5" fill="#4aa045" stroke="#18181b" stroke-width="2"/><circle cx="65" cy="30" r="10.5" fill="#4aa045" stroke="#18181b" stroke-width="2"/>
+          <circle cx="35" cy="30" r="7" fill="#fff"/><circle cx="65" cy="30" r="7" fill="#fff"/>
+          <circle cx="31" cy="51" r="4" fill="#f472b6" opacity="0.55"/><circle cx="69" cy="51" r="4" fill="#f472b6" opacity="0.55"/>`;
+      } else if (a === 'dog') {
+        head = `<ellipse cx="22" cy="48" rx="8.5" ry="15" transform="rotate(14 22 48)" fill="#6b4226" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="78" cy="48" rx="8.5" ry="15" transform="rotate(-14 78 48)" fill="#6b4226" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="50" cy="47" rx="22" ry="20" fill="#b97d4b" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="40" cy="44" rx="8" ry="7" fill="#7c4a26" opacity="0.7"/><ellipse cx="50" cy="54" rx="13" ry="9" fill="#f7e5d0"/>`;
+      } else if (a === 'panda') {
+        head = `<circle cx="29" cy="29" r="9" fill="#1f2328" stroke="#18181b" stroke-width="2"/><circle cx="71" cy="29" r="9" fill="#1f2328" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="50" cy="48" rx="25" ry="20" fill="#fff" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="39" cy="45" rx="7.5" ry="5.8" transform="rotate(-18 39 45)" fill="#1f2328"/><ellipse cx="61" cy="45" rx="7.5" ry="5.8" transform="rotate(18 61 45)" fill="#1f2328"/>`;
+      } else if (a === 'fox') {
+        head = `<polygon points="24,42 29,15 44,31" fill="#e06324" stroke="#18181b" stroke-width="2"/><polygon points="28,36 31,22 39,31" fill="#2c1b12"/>
+          <polygon points="76,42 71,15 56,31" fill="#e06324" stroke="#18181b" stroke-width="2"/><polygon points="72,36 69,22 61,31" fill="#2c1b12"/>
+          <path d="M23 47 Q26 28 50 28 Q74 28 77 47 Q72 58 50 66 Q28 58 23 47 Z" fill="#e06324" stroke="#18181b" stroke-width="2"/>
+          <path d="M24 48 Q34 49 43 57 L50 65 L29 57 Z" fill="#fff5e9"/><path d="M76 48 Q66 49 57 57 L50 65 L71 57 Z" fill="#fff5e9"/>`;
+      } else if (a === 'cat') {
+        head = `<polygon points="25,41 30,18 44,32" fill="#f2a83b" stroke="#18181b" stroke-width="2"/><polygon points="30,36 32,24 40,32" fill="#f48fb1"/>
+          <polygon points="75,41 70,18 56,32" fill="#f2a83b" stroke="#18181b" stroke-width="2"/><polygon points="70,36 68,24 60,32" fill="#f48fb1"/>
+          <ellipse cx="50" cy="47" rx="22" ry="19" fill="#f2a83b" stroke="#18181b" stroke-width="2"/>
+          <line x1="18" y1="48" x2="32" y2="50" stroke="#18181b" stroke-width="1.5"/><line x1="17" y1="53" x2="31" y2="53" stroke="#18181b" stroke-width="1.5"/>
+          <line x1="82" y1="48" x2="68" y2="50" stroke="#18181b" stroke-width="1.5"/><line x1="83" y1="53" x2="69" y2="53" stroke="#18181b" stroke-width="1.5"/>`;
+      } else if (a === 'bunny') {
+        head = `<ellipse cx="37" cy="18" rx="6.5" ry="17" transform="rotate(-8 37 18)" fill="#efe9e2" stroke="#18181b" stroke-width="2"/><ellipse cx="37" cy="19" rx="3" ry="11" transform="rotate(-8 37 19)" fill="#f3a6b8"/>
+          <ellipse cx="63" cy="18" rx="6.5" ry="17" transform="rotate(8 63 18)" fill="#efe9e2" stroke="#18181b" stroke-width="2"/><ellipse cx="63" cy="19" rx="3" ry="11" transform="rotate(8 63 19)" fill="#f3a6b8"/>
+          <ellipse cx="50" cy="48" rx="22" ry="19" fill="#efe9e2" stroke="#18181b" stroke-width="2"/>`;
+      } else if (a === 'lion') {
+        head = `<circle cx="50" cy="46" r="29" fill="#a85517" stroke="#18181b" stroke-width="2" stroke-dasharray="8 3"/>
+          <circle cx="31" cy="29" r="7" fill="#e5a432" stroke="#18181b" stroke-width="1.8"/><circle cx="69" cy="29" r="7" fill="#e5a432" stroke="#18181b" stroke-width="1.8"/>
+          <ellipse cx="50" cy="47" rx="20" ry="18" fill="#e5a432" stroke="#18181b" stroke-width="2"/><ellipse cx="50" cy="54" rx="11" ry="8" fill="#fdf0d2"/>`;
+      } else if (a === 'reindeer') {
+        head = `<path d="M36 30 L28 11 M28 18 L21 15 M31 22 L38 14" fill="none" stroke="#4a2c11" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M64 30 L72 11 M72 18 L79 15 M69 22 L62 14" fill="none" stroke="#4a2c11" stroke-width="3.2" stroke-linecap="round"/>
+          <ellipse cx="26" cy="36" rx="7" ry="4" transform="rotate(-22 26 36)" fill="#8d5524" stroke="#18181b" stroke-width="1.8"/>
+          <ellipse cx="74" cy="36" rx="7" ry="4" transform="rotate(22 74 36)" fill="#8d5524" stroke="#18181b" stroke-width="1.8"/>
+          <ellipse cx="50" cy="48" rx="20" ry="19" fill="#8d5524" stroke="#18181b" stroke-width="2"/><ellipse cx="50" cy="54" rx="11" ry="8" fill="#f5e6d3"/>`;
+      } else if (a === 'turkey') {
+        head = `<ellipse cx="50" cy="48" rx="18" ry="17" fill="#7c4a24" stroke="#18181b" stroke-width="2"/>
+          <path d="M53 52 Q59 57 55 64 Q51 64 51 56 Z" fill="#dc2626" stroke="#18181b" stroke-width="1.2"/>`;
+      } else {
+        head = `<circle cx="29" cy="29" r="9" fill="#8b5a34" stroke="#18181b" stroke-width="2"/><circle cx="71" cy="29" r="9" fill="#8b5a34" stroke="#18181b" stroke-width="2"/>
+          <ellipse cx="50" cy="47" rx="24" ry="20" fill="#8b5a34" stroke="#18181b" stroke-width="2"/><ellipse cx="50" cy="54" rx="13" ry="9" fill="#e5c6a8"/>`;
+      }
+
+      const eyes = exp === 'cheering'
+        ? `<path d="M${lx-4} ${eyeY+1} Q${lx} ${eyeY-5} ${lx+4} ${eyeY+1}" fill="none" stroke="${pFill}" stroke-width="2.6"/><path d="M${rx-4} ${eyeY+1} Q${rx} ${eyeY-5} ${rx+4} ${eyeY+1}" fill="none" stroke="${pFill}" stroke-width="2.6"/>`
+        : exp === 'shocked'
+        ? `<circle cx="${lx}" cy="${eyeY}" r="5" fill="#fff" stroke="#18181b" stroke-width="1.8"/><circle cx="${lx}" cy="${eyeY}" r="2" fill="#18181b"/><circle cx="${rx}" cy="${eyeY}" r="5" fill="#fff" stroke="#18181b" stroke-width="1.8"/><circle cx="${rx}" cy="${eyeY}" r="2" fill="#18181b"/>`
+        : exp === 'smug'
+        ? `<line x1="${lx-5}" y1="${eyeY-1}" x2="${lx+5}" y2="${eyeY-1}" stroke="${pFill}" stroke-width="2.5"/><circle cx="${lx}" cy="${eyeY+1.2}" r="2.2" fill="${pFill}"/><line x1="${rx-5}" y1="${eyeY-1}" x2="${rx+5}" y2="${eyeY-1}" stroke="${pFill}" stroke-width="2.5"/><circle cx="${rx}" cy="${eyeY+1.2}" r="2.2" fill="${pFill}"/>`
+        : exp === 'thinking'
+        ? `<circle cx="${lx}" cy="${eyeY}" r="3.4" fill="${pFill}"/><circle cx="${rx}" cy="${eyeY}" r="3.4" fill="${pFill}"/><line x1="${lx-5}" y1="${eyeY-6}" x2="${lx+4}" y2="${eyeY-4}" stroke="#18181b" stroke-width="2"/><line x1="${rx-4}" y1="${eyeY-5}" x2="${rx+5}" y2="${eyeY-8}" stroke="#18181b" stroke-width="2"/>`
+        : exp === 'mad'
+        ? `<circle cx="${lx}" cy="${eyeY+1}" r="3.4" fill="${pFill}"/><circle cx="${rx}" cy="${eyeY+1}" r="3.4" fill="${pFill}"/><line x1="${lx-5}" y1="${eyeY-6}" x2="${lx+5}" y2="${eyeY-2}" stroke="#18181b" stroke-width="2.8" stroke-linecap="round"/><line x1="${rx+5}" y1="${eyeY-6}" x2="${rx-5}" y2="${eyeY-2}" stroke="#18181b" stroke-width="2.8" stroke-linecap="round"/>`
+        : `<circle cx="${lx}" cy="${eyeY}" r="${a === 'owl' ? 4.3 : 3.4}" fill="${pFill}"/><circle cx="${rx}" cy="${eyeY}" r="${a === 'owl' ? 4.3 : 3.4}" fill="${pFill}"/>${exp === 'nervous' ? '<path d="M72 34 Q77 40 72 44 Q67 40 72 34 Z" fill="#38bdf8"/>' : ''}`;
+
+      const nose = (a === 'owl' || a === 'penguin' || a === 'turkey')
+        ? `<polygon points="45,48 55,48 50,55" fill="#f59e0b" stroke="#18181b" stroke-width="1.4"/>`
+        : a === 'reindeer' ? `<circle cx="50" cy="51" r="5" fill="#dc2626" stroke="#18181b" stroke-width="1.4"/>`
+        : a === 'frog' ? `<circle cx="46" cy="46" r="1.4" fill="#18181b"/><circle cx="54" cy="46" r="1.4" fill="#18181b"/>`
+        : (a === 'cat' || a === 'bunny') ? `<polygon points="46,49 54,49 50,53.5" fill="#f472b6" stroke="#18181b" stroke-width="1.2"/>`
+        : `<ellipse cx="50" cy="51" rx="${a === 'dog' ? 5 : 4}" ry="3" fill="#18181b"/>`;
+
+      const my = a === 'frog' ? 54 : 56;
+      const mouth = exp === 'cheering'
+        ? `<path d="M41 ${my-1} Q50 ${my+10} 59 ${my-1} Z" fill="#c8342b" stroke="#18181b" stroke-width="1.5"/>`
+        : exp === 'shocked' ? `<circle cx="50" cy="${my+2}" r="4" fill="#18181b"/>`
+        : exp === 'mad' ? `<path d="M42 ${my+4} Q50 ${my-3} 58 ${my+4}" fill="none" stroke="#18181b" stroke-width="2.5" stroke-linecap="round"/>`
+        : exp === 'thinking' ? `<path d="M45 ${my+1} Q50 ${my} 56 ${my+2}" fill="none" stroke="#18181b" stroke-width="2"/>`
+        : exp === 'nervous' ? `<path d="M42 ${my+2} Q46 ${my-2} 50 ${my+2} Q54 ${my-2} 58 ${my+2}" fill="none" stroke="#18181b" stroke-width="2"/>`
+        : exp === 'smug' ? `<path d="M43 ${my} Q52 ${my+5} 59 ${my-2}" fill="none" stroke="#18181b" stroke-width="2.2"/>`
+        : `<path d="M${a === 'frog' ? 37 : 43} ${my-1} Q50 ${my+6} ${a === 'frog' ? 63 : 57} ${my-1}" fill="none" stroke="#18181b" stroke-width="2.2"/>`;
+
+      const hShift = a === 'frog' ? 'translate(0,-6)' : '';
+      let hat = '';
+      if (av.accessory === 'seasonal_hat') {
+        if (state.themeId === 'christmas') {
+          hat = `<g transform="${hShift}"><path d="M30 28 Q50 4 72 22 L66 28 Z" fill="#c8342b" stroke="#18181b" stroke-width="2"/><rect x="28" y="24" width="42" height="7" rx="3" fill="#fff" stroke="#18181b" stroke-width="1.5"/><circle cx="73" cy="21" r="5" fill="#fff" stroke="#18181b" stroke-width="1.5"/></g>`;
+        } else if (state.themeId === 'thanksgiving') {
+          hat = `<g transform="${hShift}"><ellipse cx="50" cy="27" rx="26" ry="5" fill="#27272a" stroke="#18181b" stroke-width="1.8"/><path d="M34 26 L38 7 L62 7 L66 26 Z" fill="#27272a" stroke="#18181b" stroke-width="2"/><rect x="35" y="19" width="30" height="5" fill="#d97706"/><rect x="45" y="18" width="10" height="7" rx="1.5" fill="#f59e0b" stroke="#18181b" stroke-width="1.5"/></g>`;
+        } else if (state.themeId === 'birthday') {
+          hat = `<g transform="${hShift}"><polygon points="36,27 50,4 64,27" fill="${acc}" stroke="#18181b" stroke-width="2"/><circle cx="50" cy="5" r="4" fill="#f59e0b"/></g>`;
+        } else {
+          hat = `<g transform="${hShift}"><path d="M30 27 A20 17 0 0 1 70 27 Z" fill="${acc}" stroke="#18181b" stroke-width="2"/><path d="M27 27 Q50 22 77 27 Q68 32 48 30 Z" fill="${acc}" stroke="#18181b" stroke-width="1.8"/><circle cx="50" cy="10" r="2.5" fill="#fff" stroke="#18181b" stroke-width="1.2"/></g>`;
+        }
+      } else if (av.accessory === 'crown') {
+        hat = `<polygon transform="${hShift}" points="35,27 39,12 46,20 50,10 54,20 61,12 65,27" fill="#f59e0b" stroke="#18181b" stroke-width="2"/>`;
+      } else if (av.accessory === 'glasses') {
+        hat = `<rect x="${lx-8}" y="${eyeY-6}" width="16" height="11" rx="4" fill="rgba(255,255,255,0.28)" stroke="#1f2937" stroke-width="2.2"/><rect x="${rx-8}" y="${eyeY-6}" width="16" height="11" rx="4" fill="rgba(255,255,255,0.28)" stroke="#1f2937" stroke-width="2.2"/><line x1="${lx+8}" y1="${eyeY-1}" x2="${rx-8}" y2="${eyeY-1}" stroke="#1f2937" stroke-width="2.2"/>`;
+      } else if (av.accessory === 'bow') {
+        hat = `<polygon points="65,25 55,19 55,31" fill="${acc}" stroke="#18181b" stroke-width="1.4"/><polygon points="65,25 75,19 75,31" fill="${acc}" stroke="#18181b" stroke-width="1.4"/><circle cx="65" cy="25" r="2.8" fill="#fff" stroke="#18181b" stroke-width="1.1"/>`;
+      }
+
+      return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" style="display:block;flex-shrink:0">
+        <circle cx="50" cy="52" r="46" fill="#f3ede2"/>
+        ${av.clothing === 'cape' ? `<path d="M30 68 L70 68 L85 96 L15 96 Z" fill="${acc}" stroke="#18181b" stroke-width="2"/>` : ''}
+        ${body}${cloth}${head}${eyes}${nose}${mouth}${hat}
+      </svg>`;
+    }
+
+    // Web Audio Soundboard + Confetti
+    let actx;
+    function tone(freq, dur, off = 0, type = 'triangle', gainV = 0.14) {
+      try {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === 'suspended') actx.resume();
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(gainV, actx.currentTime + off);
+        g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + off + dur);
+        o.connect(g); g.connect(actx.destination);
+        o.start(actx.currentTime + off); o.stop(actx.currentTime + off + dur);
+      } catch {}
+    }
+    function playSound(id) {
+      if (id === 'drumroll') { for (let i = 0; i < 12; i++) tone(110 + (i % 2) * 20, 0.06, i * 0.075, 'triangle', 0.11); }
+      else if (id === 'applause') {
+        try {
+          actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+          if (actx.state === 'suspended') actx.resume();
+          const claps = 42;
+          for (let i = 0; i < claps; i++) {
+            const p = i / claps;
+            const env = p < 0.2 ? p / 0.2 : p > 0.72 ? (1 - p) / 0.28 : 1;
+            const off = p * 1.9 + Math.random() * 0.09;
+            const dur = 0.038 + Math.random() * 0.035;
+            const len = Math.floor(actx.sampleRate * dur);
+            const buf = actx.createBuffer(1, len, actx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let j = 0; j < len; j++) ch[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / len, 2.2);
+            const src = actx.createBufferSource(); src.buffer = buf;
+            const bp = actx.createBiquadFilter(); bp.type = 'bandpass';
+            bp.frequency.value = 850 + Math.random() * 1550; bp.Q.value = 1.2 + Math.random() * 1.4;
+            const g = actx.createGain();
+            g.gain.setValueAtTime(0.045 + env * 0.065, actx.currentTime + off);
+            src.connect(bp); bp.connect(g); g.connect(actx.destination);
+            src.start(actx.currentTime + off);
+          }
+        } catch {}
+      }
+      else if (id === 'buzzer') { tone(130, 0.45, 0, 'sawtooth', 0.15); }
+      else if (id === 'airhorn') { tone(392, 0.16, 0, 'sawtooth', 0.15); tone(392, 0.16, 0.2, 'sawtooth', 0.15); tone(392, 0.4, 0.4, 'sawtooth', 0.17); }
+      else if (id === 'fanfare') { tone(523, 0.13, 0); tone(659, 0.13, 0.12); tone(784, 0.13, 0.24); tone(1046, 0.45, 0.36); }
+      else if (id === 'confetti') { tone(659, 0.12, 0, 'sine'); tone(987, 0.2, 0.1, 'sine'); fireConfetti(); }
+    }
+    function fireConfetti() {
+      const root = document.getElementById('confetti-root');
+      const cols = ['#c8342b', '#f59e0b', '#15803d', '#2563eb', '#ec4899', '#ffffff'];
+      root.innerHTML = Array.from({ length: 34 }, (_, i) =>
+        `<span class="c-piece" style="left:${(i * 19 + 5) % 96}%;background:${cols[i % cols.length]};animation-delay:${(i % 7) * 0.07}s"></span>`
+      ).join('');
+      setTimeout(() => { root.innerHTML = ''; }, 2400);
+    }
+
+    const state = {
+      roomCode: 'XMAS',
+      themeId: 'christmas',
+      phase: 'lobby', // lobby | wager | question | all_in | reveal | scoreboard | final_review | finished
+      autoReveal: true,
+      chatEnabled: true,
+      qIndex: -1,
+      timerMs: 0,
+      timerTotalMs: 0,
+      paused: false,
+      teams: [],
+      submissions: {},
+      wagers: {},
+      chat: [],
+      hostChatDraft: '',
+      overrideTeamId: '',
+      overrideDelta: '100',
+      pendingOverride: null,
+      phones: [
+        { slot: 0, teamId: null, name: 'Team North Pole', animal: 'reindeer', accessory: 'bow', clothing: 'hoodie', expression: 'happy', color: '#15803d', showBoard: false, shortText: '', chatText: '', wagerDraft: 250 },
+        { slot: 1, teamId: null, name: 'Team Cocoa', animal: 'penguin', accessory: 'crown', clothing: 'sweater', expression: 'happy', color: '#c8342b', showBoard: false, shortText: '', chatText: '', wagerDraft: 250 },
+      ],
+      customColorsByTheme: {},
+    };
+
+    let autoRevealTimer = null;
+    function updateTimerUI() {
+      const secEl = document.getElementById('tv-timer-sec');
+      const barEl = document.getElementById('tv-timer-bar');
+      const timerPct = state.timerTotalMs ? Math.max(0, (state.timerMs / state.timerTotalMs) * 100) : 0;
+      const timerSec = Math.ceil(state.timerMs / 1000);
+      if (secEl) secEl.textContent = state.paused ? 'PAUSED' : timerSec + 's';
+      if (barEl) {
+        barEl.style.width = timerPct + '%';
+        barEl.className = 'timer-fill' + (timerSec <= 5 ? ' urgent' : '');
+      }
+    }
+    setInterval(() => {
+      if (state.phase === 'question' && !state.paused) {
+        state.timerMs = Math.max(0, state.timerMs - 250);
+        if (state.timerMs === 0) triggerAllIn();
+        else updateTimerUI();
+      }
+    }, 250);
+
+    function takenAnimals() {
+      const m = {};
+      state.teams.forEach(t => m[t.avatar.animal] = t.name);
+      return m;
+    }
+    function takenColors() {
+      const m = {};
+      state.teams.forEach(t => m[t.avatar.color.toLowerCase()] = t.name);
+      return m;
+    }
+    function availableColors() {
+      const base = state.customColorsByTheme[state.themeId] || THEMES[state.themeId].colors;
+      const out = [...base];
+      const takenCount = Object.keys(takenColors()).length;
+      const needed = Math.max(out.length, takenCount + 2);
+      let i = 0;
+      while (out.length < needed && i < OVERFLOW_COLORS.length) {
+        if (!out.includes(OVERFLOW_COLORS[i])) out.push(OVERFLOW_COLORS[i]);
+        i++;
+      }
+      return out;
+    }
+    function syncUnjoinedPhones() {
+      const tA = takenAnimals();
+      const tC = takenColors();
+      const validA = themeAnimals();
+      const availC = availableColors();
+      const usedPhoneC = new Set(Object.keys(tC));
+      state.phones.forEach(ph => {
+        if (ph.teamId) return;
+        if (!validA.some(a => a.id === ph.animal) || tA[ph.animal]) {
+          const freeA = validA.find(a => !tA[a.id]);
+          if (freeA) ph.animal = freeA.id;
+        }
+        if (!availC.includes(ph.color) || usedPhoneC.has(ph.color.toLowerCase())) {
+          const freeC = availC.find(c => !usedPhoneC.has(c.toLowerCase()));
+          if (freeC) { ph.color = freeC; usedPhoneC.add(freeC.toLowerCase()); }
+        } else {
+          usedPhoneC.add(ph.color.toLowerCase());
+        }
+      });
+    }
+    function joinPhone(slot) {
+      const ph = state.phones[slot];
+      if (!ph.name.trim() || takenAnimals()[ph.animal] || takenColors()[ph.color.toLowerCase()]) return;
+      const id = 'team_' + (slot + 1);
+      state.teams.push({ id, name: ph.name.trim(), score: 0, streak: 0, avatar: { animal: ph.animal, accessory: ph.accessory, clothing: ph.clothing, expression: ph.expression, color: ph.color } });
+      ph.teamId = id;
+      syncUnjoinedPhones();
+      tone(523, 0.12); tone(659, 0.16, 0.08);
+      render();
+    }
+    function spawnBot() {
+      const free = themeAnimals().find(a => !takenAnimals()[a.id]);
+      if (!free) return;
+      const tC = takenColors();
+      const freeC = availableColors().find(c => !tC[c.toLowerCase()]) || '#d97706';
+      const names = ['Jingle Ninjas', 'Snowball Squad', 'Reindeer Rockets', 'Tinsel Titans'];
+      const name = names.find(n => !state.teams.some(t => t.name === n)) || ('Bot ' + (state.teams.length + 1));
+      state.teams.push({ id: 'bot_' + Math.random().toString(36).slice(2, 6), name, score: 0, streak: 0, isBot: true, avatar: { animal: free.id, accessory: 'party_hat', clothing: 'hoodie', expression: 'happy', color: freeC } });
+      syncUnjoinedPhones();
+      render();
+    }
+    function startNextQuestion() {
+      clearTimeout(autoRevealTimer);
+      state.qIndex += 1;
+      if (state.qIndex >= DECK.length) { state.phase = 'final_review'; playSound('drumroll'); render(); return; }
+      const q = DECK[state.qIndex];
+      state.submissions = {};
+      state.wagers = {};
+      state.phones.forEach(p => { p.showBoard = false; p.shortText = ''; });
+      if (q.finalWager) {
+        state.phase = 'wager';
+        state.paused = true;
+        state.teams.filter(t => t.isBot).forEach(b => { state.wagers[b.id] = Math.round(Math.max(500, b.score) * 0.5 / 50) * 50; });
+        render();
+        return;
+      }
+      beginActiveQuestion(q);
+    }
+    function beginActiveQuestion(q) {
+      state.phase = 'question';
+      state.timerTotalMs = q.timer * 1000;
+      state.timerMs = q.timer * 1000;
+      state.paused = false;
+      const qIdx = state.qIndex;
+      state.teams.filter(t => t.isBot).forEach(bot => {
+        setTimeout(() => {
+          if (state.phase !== 'question' || state.qIndex !== qIdx) return;
+          const ans = Math.random() < 0.75 ? q.answer : (q.options ? q.options.find(o => o !== q.answer) : 'Switzerland');
+          submitAnswer(bot.id, ans);
+        }, 2000 + Math.random() * 3500);
+      });
+      render();
+    }
+    function lockWager(slot) {
+      const ph = state.phones[slot];
+      const me = state.teams.find(t => t.id === ph.teamId);
+      if (!me) return;
+      const maxW = Math.max(500, me.score);
+      state.wagers[me.id] = Math.max(0, Math.min(maxW, Number(ph.wagerDraft) || 0));
+      if (state.teams.length > 0 && state.teams.every(t => state.wagers[t.id] !== undefined)) {
+        beginActiveQuestion(DECK[state.qIndex]);
+        return;
+      }
+      render();
+    }
+    function submitAnswer(teamId, ans) {
+      if (state.phase !== 'question' || state.submissions[teamId] || !ans.trim()) return;
+      const q = DECK[state.qIndex];
+      const elapsedMs = Math.max(100, state.timerTotalMs - state.timerMs);
+      let grade;
+      if (q.type !== 'short_answer') grade = ans.trim().toLowerCase() === q.answer.toLowerCase() ? 'correct' : 'wrong';
+      else if (ans.trim().toLowerCase() === q.answer.toLowerCase()) grade = 'correct';
+      state.submissions[teamId] = { teamId, answer: ans.trim(), elapsedMs, grade };
+      tone(587, 0.1, 0, 'sine'); tone(880, 0.14, 0.06, 'sine');
+      if (state.teams.length > 0 && state.teams.every(t => state.submissions[t.id])) triggerAllIn();
+      render();
+    }
+    function triggerAllIn() {
+      if (state.phase !== 'question') return;
+      state.phase = 'all_in';
+      state.paused = true;
+      playSound('fanfare');
+      const q = DECK[state.qIndex];
+      const hasUngraded = Object.values(state.submissions).some(s => !s.grade);
+      if (state.autoReveal && !(q.type === 'short_answer' && hasUngraded)) {
+        clearTimeout(autoRevealTimer);
+        autoRevealTimer = setTimeout(() => { if (state.phase === 'all_in') reveal(); }, 1800);
+      }
+      render();
+    }
+    function reveal() {
+      clearTimeout(autoRevealTimer);
+      if (state.phase === 'reveal') return;
+      const q = DECK[state.qIndex];
+      const mult = q.doublePoints ? 2 : 1;
+      state.phase = 'reveal';
+      state.paused = true;
+      state.teams.forEach(t => {
+        const s = state.submissions[t.id];
+        if (q.finalWager) {
+          const w = state.wagers[t.id] || 0;
+          const delta = s?.grade === 'correct' ? w : -w;
+          t.score = Math.max(0, t.score + delta);
+          if (s) { s.pts = delta; s.base = delta; s.speed = 0; s.streakBonus = 0; }
+          return;
+        }
+        if (!s || (s.grade || 'wrong') === 'wrong') { t.streak = 0; if (s) s.pts = 0; return; }
+        const base = s.grade === 'correct' ? 1000 : 500;
+        const speed = Math.round((s.grade === 'correct' ? 200 : 100) * Math.max(0, (state.timerTotalMs - s.elapsedMs) / state.timerTotalMs));
+        t.streak = s.grade === 'correct' ? t.streak + 1 : 0;
+        const streakBonus = t.streak >= 2 ? Math.min(600, (t.streak - 1) * 150) : 0;
+        const pts = (base + speed + streakBonus) * mult;
+        t.score += pts;
+        s.pts = pts; s.base = base * mult; s.speed = speed * mult; s.streakBonus = streakBonus * mult;
+      });
+      tone(440, 0.14); tone(659, 0.22, 0.1);
+      render();
+    }
+    function advanceFromReveal() {
+      const q = DECK[state.qIndex];
+      const isLast = state.qIndex >= DECK.length - 1;
+      if (state.phase === 'reveal' && isLast) {
+        state.phase = 'final_review';
+        playSound('drumroll');
+        render();
+        return;
+      }
+      if (state.phase === 'reveal' && q.round % 3 === 0) {
+        state.phase = 'scoreboard';
+        playSound('fanfare');
+        render();
+        return;
+      }
+      startNextQuestion();
+    }
+    function publishPodium() {
+      state.phase = 'finished';
+      playSound('fanfare');
+      fireConfetti();
+      render();
+    }
+    function sendChat(senderName, isHost, text) {
+      const clean = text.trim();
+      if (!clean) return;
+      state.chat.push({ id: 'm_' + Math.random().toString(36).slice(2, 7), senderName, isHost, text: clean });
+      render();
+    }
+
+    function render() {
+      const th = THEMES[state.themeId];
+      document.documentElement.style.setProperty('--bg-primary', th.bg);
+      document.documentElement.style.setProperty('--bg-surface', th.surf);
+      document.documentElement.style.setProperty('--accent', th.acc);
+      document.documentElement.style.setProperty('--accent-secondary', th.sec);
+
+      const q = DECK[state.qIndex] || null;
+      const sortedTeams = [...state.teams].sort((a, b) => b.score - a.score);
+      const subsList = Object.values(state.submissions).sort((a, b) => a.elapsedMs - b.elapsedMs);
+      const taken = takenAnimals();
+      const timerPct = state.timerTotalMs ? (state.timerMs / state.timerTotalMs) * 100 : 0;
+      const timerSec = Math.ceil(state.timerMs / 1000);
+      const isLast = state.qIndex >= DECK.length - 1;
+
+      // TV HTML
+      let tvHtml = '';
+      if (state.phase === 'lobby') {
+        tvHtml = `
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="display:flex;align-items:center;gap:10px">${th.logoImg ? `<img src="${th.logoImg}" alt="Logo" style="width:42px;height:42px;border-radius:10px;object-fit:cover"/>` : ''}<div><h2 style="font-size:1.5rem">${th.logoImg ? '' : th.logo + ' '}${th.title}</h2><div style="font-size:0.84rem;opacity:0.8">Cast to Living Room TV • Zero Spoilers</div></div></div>
+            <div class="badge badge-gold" style="font-size:1rem;padding:6px 14px;letter-spacing:0.12em">CODE: ${state.roomCode}</div>
+          </div>
+          <div class="card-dark">
+            <div style="font-weight:700;margin-bottom:10px">Teams in the Living Room (${state.teams.length})</div>
+            ${state.teams.length === 0 ? '<div style="opacity:0.75">Join on Team Phone 1 &amp; 2 below (or click Spawn Bot Team)!</div>'
+              : `<div class="roster-grid">${state.teams.map(t => `<div class="roster-chip">${svgAvatar(t.avatar, 62)}<span>${t.name}</span></div>`).join('')}</div>`}
+          </div>`;
+      } else if (state.phase === 'wager') {
+        tvHtml = `
+          <div class="card" style="text-align:center;padding:28px">
+            <div style="font-size:2.4rem">💰</div>
+            <h2 style="font-size:1.7rem;margin:6px 0">Final Wager Round!</h2>
+            <p style="color:var(--text-muted);margin:0 0 14px">Place your bets on your phones before the final question appears!</p>
+            <div class="speed-feed" style="justify-content:center">
+              ${state.teams.map(t => `<span class="speed-pill" style="background:${state.wagers[t.id] !== undefined ? '#dcfce7' : '#f3ede2'}">${svgAvatar(t.avatar, 24)} ${t.name}: ${state.wagers[t.id] !== undefined ? '✅ Locked' : '⏳ Betting'}</span>`).join('')}
+            </div>
+          </div>`;
+      } else if (state.phase === 'final_review') {
+        tvHtml = `
+          <div class="all-in" style="padding:36px">
+            <div style="font-size:2.6rem">🥁</div>
+            <h2 style="font-size:1.9rem">Drumroll Please...</h2>
+            <div style="font-weight:700;margin-top:6px">Stella is reviewing the final scores before unveiling the Final Podium!</div>
+          </div>`;
+      } else if (state.phase === 'scoreboard' || state.phase === 'finished') {
+        tvHtml = `
+          <div style="text-align:center"><h2 style="font-size:1.8rem">🏆 ${state.phase === 'finished' ? 'Final Podium!' : 'Scoreboard — After Round ' + q.round}</h2></div>
+          <div>${sortedTeams.map((t, i) => `
+            <div class="score-row">
+              <strong style="font-size:1.1rem;width:28px">#${i + 1}</strong>
+              ${svgAvatar(t.avatar, 46)}
+              <div style="flex:1"><div style="font-weight:800">${t.name}</div>${t.streak >= 2 ? `<div style="font-size:0.78rem;color:#c85a17;font-weight:700">🔥 ${t.streak}x Win Streak</div>` : ''}</div>
+              <strong class="font-display" style="font-size:1.35rem;color:var(--accent)">${t.score.toLocaleString()}</strong>
+            </div>`).join('')}</div>`;
+      } else if (q) {
+        tvHtml = `
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="badge">Round ${q.round} • Q${state.qIndex + 1}/${DECK.length}</span>
+            ${q.doublePoints ? '<span class="badge badge-gold">2X DOUBLE POINTS</span>' : ''}
+            ${q.finalWager ? '<span class="badge badge-gold">💰 FINAL WAGER</span>' : ''}
+            ${state.phase === 'question' ? `<strong id="tv-timer-sec" class="font-display" style="font-size:1.3rem">${state.paused ? 'PAUSED' : timerSec + 's'}</strong>` : ''}
+          </div>
+          ${state.phase === 'question' ? `<div class="timer-track"><div id="tv-timer-bar" class="timer-fill ${timerSec <= 5 ? 'urgent' : ''}" style="width:${timerPct}%"></div></div>` : ''}
+          ${state.phase === 'all_in' ? `<div class="all-in"><h2 style="font-size:1.7rem">🎉 All Answers In!</h2><div style="font-weight:700;font-size:0.9rem">Get ready for the reveal...</div></div>` : ''}
+          <div class="card">
+            <h3 style="font-size:1.2rem;line-height:1.3">${q.question}</h3>
+            ${q.media ? `<div style="text-align:center;font-size:2.4rem;margin-top:10px;background:#f7f1e7;padding:10px;border-radius:12px;letter-spacing:0.15em">${q.media}</div>` : ''}
+            ${q.options ? `<div class="options-grid" style="margin-top:14px">${q.options.map((o, i) => {
+              const win = state.phase === 'reveal' && o.toLowerCase() === q.answer.toLowerCase();
+              const dim = state.phase === 'reveal' && !win;
+              return `<div class="opt-tile opt-${i % 4} ${win ? 'win' : ''} ${dim ? 'dim' : ''}" style="cursor:default"><span class="opt-letter">${LETTERS[i]}</span><span>${o}</span></div>`;
+            }).join('')}</div>` : (state.phase === 'reveal' ? `<div style="margin-top:12px;padding:12px;border-radius:12px;background:#15803d;color:#fff;font-weight:800">Answer: ${q.answer}</div>` : '')}
+            ${state.phase === 'reveal' ? `<div class="explain" style="margin-top:12px"><strong>Did You Know?</strong> ${q.explanation}</div>` : ''}
+          </div>
+          <div class="card-dark">
+            <div style="font-size:0.82rem;font-weight:700;margin-bottom:8px">⚡ Live Speed Feed (${subsList.length}/${state.teams.length})</div>
+            <div class="speed-feed">
+              ${subsList.length === 0 ? '<span style="opacity:0.7;font-size:0.85rem">Waiting for teams to buzz in...</span>' : subsList.map(s => {
+                const tm = state.teams.find(t => t.id === s.teamId);
+                return `<span class="speed-pill">${tm ? svgAvatar(tm.avatar, 24) : ''} ${tm?.name || ''} <strong style="color:var(--accent)">${(s.elapsedMs / 1000).toFixed(1)}s</strong>${state.phase === 'reveal' ? ` <span class="badge ${s.pts > 0 ? 'badge-green' : 'badge-red'}">${s.pts > 0 ? '+' + s.pts : s.pts}</span>` : ''}</span>`;
+              }).join('')}
+            </div>
+          </div>
+          ${state.teams.length > 0 ? `<div class="card-dark">
+            <div style="font-size:0.78rem;font-weight:700;margin-bottom:8px;opacity:0.85">🎭 Live Team Mascots (tap faces on phones to bounce!)</div>
+            <div class="mascot-strip">${state.teams.map(t => {
+              const exObj = EXPS.find(e => e.id === t.avatar.expression) || EXPS[0];
+              const isReacting = t.lastReactAt && (Date.now() - t.lastReactAt < 1800);
+              return `<div class="mascot-badge ${isReacting ? 'reacting' : ''}">${isReacting ? `<span class="react-bubble">${exObj.e}</span>` : ''}${svgAvatar(t.avatar, 50)}<span>${t.name}</span></div>`;
+            }).join('')}</div>
+          </div>` : ''}`;
+      }
+
+      // HOST HTML
+      const overrideTeam = state.overrideTeamId || state.teams[0]?.id || '';
+      const curThemeColors = state.customColorsByTheme[state.themeId] || th.colors;
+      let hostMain = '';
+      if (state.phase === 'lobby') {
+        hostMain = `
+          <div class="card" style="display:flex;flex-direction:column;gap:10px">
+            <h3>Show Setup</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${Object.values(THEMES).map(t => `<button class="btn btn-sm ${state.themeId === t.id ? 'btn-primary' : 'btn-light'}" onclick="setTheme('${t.id}')">${t.logo} ${t.name}</button>`).join('')}
+            </div>
+            <div>
+              <div style="font-size:0.8rem;font-weight:700;margin-bottom:5px">Theme Team Colors (Unique per team):</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                ${curThemeColors.map(hex => `<span title="${hex}" style="width:24px;height:24px;border-radius:50%;background:${hex};border:2px solid #18181b;display:inline-block"></span>`).join('')}
+                <button class="btn btn-light btn-sm" onclick="state.colorModalOpen=true;render()">🎨 Edit Colors</button>
+              </div>
+            </div>
+            ${state.colorModalOpen ? `
+              <div style="position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px">
+                <div class="card" style="max-width:400px;width:100%;display:flex;flex-direction:column;gap:12px">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <h3>Edit Theme Team Colors</h3>
+                    <button class="btn btn-light btn-sm" onclick="state.colorModalOpen=false;render()">Done</button>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    ${curThemeColors.map(hex => `
+                      <div style="display:flex;align-items:center;gap:10px;background:#f7f1e7;padding:7px 10px;border-radius:10px">
+                        <span style="width:22px;height:22px;border-radius:50%;background:${hex};border:2px solid #18181b;flex-shrink:0"></span>
+                        <span style="flex:1;font-weight:700;font-family:monospace;font-size:0.86rem">${hex}</span>
+                        <button class="btn btn-light btn-sm" ${curThemeColors.length <= 2 ? 'disabled' : ''} onclick="removeThemeColor('${hex}')">🗑️ Remove</button>
+                      </div>`).join('')}
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center">
+                    <input type="color" value="${state.newColorHex || '#2563eb'}" onchange="state.newColorHex=this.value" style="width:42px;height:34px;border:none;background:transparent;cursor:pointer"/>
+                    <button class="btn btn-primary btn-sm" onclick="addThemeColor(state.newColorHex || '#2563eb')">+ Add Color</button>
+                    <button class="btn btn-light btn-sm" style="margin-left:auto" onclick="resetThemeColors()">Reset Defaults</button>
+                  </div>
+                </div>
+              </div>` : ''}
+            <label style="font-size:0.84rem;font-weight:700;display:flex;gap:8px;align-items:center">
+              <input type="checkbox" ${state.autoReveal ? 'checked' : ''} onchange="state.autoReveal=this.checked"/> Auto-reveal after “All Answers In!”
+            </label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-secondary btn-sm" onclick="state.showStudio=true;state.studioTab=state.studioTab||'style';render()">🎨 Theme &amp; Media Studio</button>
+              <button class="btn btn-light btn-sm" onclick="state.showImporter=true;render()">📊 Load Sheet &amp; AI Fact-Check</button>
+              <button class="btn btn-sm ${state.roomLocked ? 'btn-primary' : 'btn-light'}" onclick="state.roomLocked=!state.roomLocked;render()">${state.roomLocked ? '🔒 Room Locked' : '🔓 Lock Room'}</button>
+              <button class="btn btn-primary" onclick="startNextQuestion()">▶ Start Show (${DECK.length} Questions)</button>
+            </div>
+          </div>`;
+      } else if (state.phase === 'wager') {
+        hostMain = `
+          <div class="card" style="display:flex;flex-direction:column;gap:10px">
+            <h3>💰 Final Wager Round</h3>
+            <div style="font-size:0.86rem;color:var(--text-muted)">Teams locking bets: ${Object.keys(state.wagers).length}/${state.teams.length}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${state.teams.map(t => `<span class="badge" style="background:#ede6da;color:#1c2420">${t.name}: ${state.wagers[t.id] !== undefined ? state.wagers[t.id] + ' pts ✅' : 'betting...'}</span>`).join('')}
+            </div>
+            <button class="btn btn-primary" onclick="beginActiveQuestion(DECK[state.qIndex])">▶ Start Final Question Now</button>
+          </div>`;
+      } else if (state.phase === 'final_review') {
+        hostMain = `
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;border:3px solid var(--accent-secondary)">
+            <span class="badge badge-gold" style="align-self:flex-start">FINAL REVIEW GATE</span>
+            <h3>Review Final Scores Before Publishing Podium</h3>
+            <div style="font-size:0.84rem;color:var(--text-muted)">Make any final adjustments below, then publish!</div>
+            ${sortedTeams.map((t, i) => `
+              <div style="display:flex;align-items:center;gap:8px;background:#f7f1e7;padding:8px 10px;border-radius:10px;font-size:0.86rem">
+                <strong>#${i + 1}</strong><span style="flex:1;font-weight:800">${t.name}</span>
+                <strong style="color:var(--accent)">${t.score.toLocaleString()}</strong>
+                <button class="btn btn-light btn-sm" onclick="askOverride('${t.id}',100)">+100</button>
+                <button class="btn btn-light btn-sm" onclick="askOverride('${t.id}',-100)">-100</button>
+              </div>`).join('')}
+            <button class="btn btn-primary" onclick="publishPodium()">🏆 Publish Final Podium to TV &amp; Phones!</button>
+          </div>`;
+      } else if (q) {
+        hostMain = `
+          <div class="card" style="display:flex;flex-direction:column;gap:10px">
+            <div style="background:#edf7ed;color:#14532d;padding:10px 12px;border-radius:10px;font-size:0.86rem">
+              <strong>Private Answer Key:</strong> ${q.answer}<br/>
+              <span style="opacity:0.85"><strong>Host Note:</strong> ${q.note}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${state.phase === 'question' ? `
+                <button class="btn btn-light btn-sm" onclick="togglePause()">${state.paused ? '▶ Resume' : '⏸ Pause'}</button>
+                <button class="btn btn-light btn-sm" onclick="addTime()">⏱ +15s</button>
+                <button class="btn btn-primary btn-sm" onclick="reveal()">👁 Reveal Answer</button>
+              ` : ''}
+              ${state.phase === 'all_in' ? `<button class="btn btn-primary btn-sm" onclick="reveal()">👁 Reveal Now</button>` : ''}
+              ${state.phase === 'reveal' ? `<button class="btn btn-primary btn-sm" onclick="advanceFromReveal()">⏭ ${isLast ? 'Go to Final Review' : (q.round % 3 === 0 ? 'Show Round Scoreboard' : 'Next Question')}</button>` : ''}
+              ${state.phase === 'scoreboard' ? `<button class="btn btn-primary btn-sm" onclick="startNextQuestion()">⏭ Next Question</button>` : ''}
+            </div>
+            ${subsList.map(s => {
+              const tm = state.teams.find(t => t.id === s.teamId);
+              return `<div style="display:flex;justify-content:space-between;align-items:center;background:#f7f1e7;padding:7px 10px;border-radius:10px;font-size:0.82rem">
+                <div><strong>${tm?.name}</strong> (${(s.elapsedMs / 1000).toFixed(1)}s): “${s.answer}”</div>
+                ${q.type === 'short_answer' && state.phase !== 'reveal'
+                  ? `<div style="display:flex;gap:4px">${['correct', 'partial', 'wrong'].map(g => `<button class="btn btn-sm ${s.grade === g ? 'btn-primary' : 'btn-light'}" onclick="gradeSub('${s.teamId}','${g}')">${g}</button>`).join('')}</div>`
+                  : `<span class="badge ${s.grade === 'correct' ? 'badge-green' : s.grade === 'partial' ? 'badge-gold' : 'badge-red'}">${s.grade || 'pending'}</span>`}
+              </div>`;
+            }).join('')}
+          </div>`;
+      }
+
+      const hostExtras = `
+        <div class="card-dark">
+          <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px">🔊 TV Soundboard (Plays on TV)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px">
+            ${SOUNDS.map(s => `<button class="btn btn-ghost btn-sm" onclick="playSound('${s.id}')">${s.label}</button>`).join('')}
+          </div>
+        </div>
+        ${state.teams.length > 0 ? `<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-weight:800;font-size:0.86rem">Manual Score Override</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <select class="input" style="width:auto;flex:1" onchange="state.overrideTeamId=this.value">
+              ${state.teams.map(t => `<option value="${t.id}" ${t.id === overrideTeam ? 'selected' : ''}>${t.name} (${t.score})</option>`).join('')}
+            </select>
+            <input class="input" type="number" style="width:90px" value="${state.overrideDelta}" oninput="state.overrideDelta=this.value"/>
+            <button class="btn btn-secondary btn-sm" onclick="askOverride('${overrideTeam}', Number(state.overrideDelta))">Apply</button>
+          </div>
+          ${state.pendingOverride ? `<div class="confirm-bar">
+            <span><strong>Are you sure?</strong> ${state.pendingOverride.name} (${state.pendingOverride.delta > 0 ? '+' : ''}${state.pendingOverride.delta} pts)</span>
+            <div style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="confirmOverride()">Yes, I’m Sure</button><button class="btn btn-light btn-sm" onclick="state.pendingOverride=null;render()">Cancel</button></div>
+          </div>` : ''}
+        </div>` : ''}
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong style="font-size:0.86rem">💬 Post-Answer Chat (Host Moderation)</strong>
+            <label style="font-size:0.78rem;font-weight:700"><input type="checkbox" ${state.chatEnabled ? 'checked' : ''} onchange="state.chatEnabled=this.checked;render()"/> Enabled</label>
+          </div>
+          <div class="chat-log">
+            ${state.chat.length === 0 ? '<span style="font-size:0.78rem;color:var(--text-muted)">No messages yet...</span>' : state.chat.map(m => `
+              <div class="chat-msg ${m.isHost ? 'host-msg' : ''}">
+                <span><strong>${m.senderName}:</strong> ${m.text}</span>
+                <button class="btn btn-light btn-sm" style="padding:2px 6px" onclick="delChat('${m.id}')">✕</button>
+              </div>`).join('')}
+          </div>
+          <form onsubmit="event.preventDefault();sendChat('Stella (Host)',true,state.hostChatDraft);state.hostChatDraft='';render()" style="display:flex;gap:6px">
+            <input class="input" value="${state.hostChatDraft}" oninput="state.hostChatDraft=this.value" placeholder="Host message..."/>
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+          </form>
+        </div>`;
+
+      // PHONES HTML
+      const tC = takenColors();
+      const availC = availableColors();
+      const visAnimals = themeAnimals();
+      const phonesHtml = state.phones.map((ph, idx) => {
+        if (!ph.teamId) {
+          return `
+            <div class="pane">
+              <div class="pane-head"><span>📱 Team Phone ${idx + 1} (Join &amp; Customize Avatar)</span></div>
+              <div class="pane-body">
+                <div class="card" style="display:flex;flex-direction:column;gap:10px">
+                  <div style="display:flex;align-items:center;gap:12px">
+                    ${svgAvatar(ph, 68)}
+                    <div style="flex:1">
+                      <input class="input" value="${ph.name}" oninput="setPhoneField(${idx},'name',this.value)" placeholder="Team Name"/>
+                      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">
+                        ${availC.map(c => {
+                          const takenBy = tC[c.toLowerCase()];
+                          return `<button title="${takenBy ? 'Taken by ' + takenBy : c}" ${takenBy ? 'disabled' : ''} onclick="setPhoneField(${idx},'color','${c}')" style="width:24px;height:24px;border-radius:50%;background:${c};border:${ph.color.toLowerCase() === c.toLowerCase() ? '3px solid #111' : '2px solid #ccc'};opacity:${takenBy ? 0.28 : 1};cursor:${takenBy ? 'not-allowed' : 'pointer'};font-size:0.7rem;font-weight:900;color:#111">${takenBy ? '✕' : ''}</button>`;
+                        }).join('')}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="avatar-grid">
+                    ${visAnimals.map(a => `<button class="avatar-btn ${ph.animal === a.id ? 'sel' : ''}" ${taken[a.id] ? 'disabled' : ''} onclick="setPhoneField(${idx},'animal','${a.id}')">${svgAvatar({ animal: a.id, accessory: 'none', clothing: 'none', expression: 'happy', color: ph.color }, 34)}<span>${a.label}</span>${a.themeOnly && !taken[a.id] ? '<span style="color:#b45309;font-size:0.6rem">Seasonal</span>' : ''}${taken[a.id] ? '<span style="color:#b91c1c;font-size:0.62rem">Taken</span>' : ''}</button>`).join('')}
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:5px">${ACCS.map(a => `<button class="btn btn-sm ${ph.accessory === a ? 'btn-primary' : 'btn-light'}" onclick="setPhoneField(${idx},'accessory','${a}')">${a === 'seasonal_hat' ? seasonalHatLabel() : a}</button>`).join('')}</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:5px">${CLOTHES.map(c => `<button class="btn btn-sm ${ph.clothing === c ? 'btn-secondary' : 'btn-light'}" onclick="setPhoneField(${idx},'clothing','${c}')">${c}</button>`).join('')}</div>
+                  <button class="btn btn-primary" onclick="joinPhone(${idx})">Join Trivia Show</button>
+                </div>
+              </div>
+            </div>`;
+        }
+        const me = state.teams.find(t => t.id === ph.teamId);
+        const mySub = state.submissions[ph.teamId];
+        const myRank = sortedTeams.findIndex(t => t.id === me.id) + 1;
+        const canBoard = Boolean(mySub) || state.phase === 'reveal' || state.phase === 'scoreboard' || state.phase === 'finished';
+        const canChat = state.chatEnabled && (state.phase !== 'question' || Boolean(mySub));
+        const maxW = Math.max(500, me.score);
+
+        return `
+          <div class="pane">
+            <div class="pane-head">
+              <span>📱 ${me.name} • ${me.score.toLocaleString()} pts ${me.streak >= 2 ? '🔥' + me.streak : ''}</span>
+              ${canBoard && state.phase !== 'scoreboard' && state.phase !== 'finished' ? `<button class="btn btn-ghost btn-sm" onclick="togglePhoneBoard(${idx})">🏆 ${ph.showBoard ? 'Hide' : 'Scoreboard'}</button>` : ''}
+            </div>
+            <div class="pane-body">
+              ${ph.showBoard ? `<div class="card" style="padding:12px">${sortedTeams.map((t, i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><strong>#${i + 1}</strong>${svgAvatar(t.avatar, 28)}<span style="flex:1;font-weight:700">${t.name}</span><strong>${t.score.toLocaleString()}</strong></div>`).join('')}</div>` : ''}
+              ${state.phase === 'lobby' ? `<div class="card" style="text-align:center"><strong>You’re In!</strong> Waiting for Stella to start...</div>` : ''}
+              ${state.phase === 'wager' ? `<div class="card">
+                <h3 style="margin-bottom:8px">💰 Final Wager (0 – ${maxW.toLocaleString()} pts)</h3>
+                ${state.wagers[me.id] !== undefined ? `<div style="color:#15803d;font-weight:800">✅ Bet locked: ${state.wagers[me.id]} pts</div>`
+                  : `<form onsubmit="event.preventDefault();lockWager(${idx})" style="display:flex;gap:8px"><input class="input" type="number" min="0" max="${maxW}" value="${Math.min(ph.wagerDraft, maxW)}" oninput="setPhoneField(${idx},'wagerDraft',this.value)"/><button type="submit" class="btn btn-primary">Lock Bet</button></form>`}
+              </div>` : ''}
+              ${state.phase === 'final_review' ? `<div class="all-in"><strong>🥁 Drumroll Please...</strong><div style="font-size:0.84rem;margin-top:4px">Stella is reviewing final scores!</div></div>` : ''}
+              ${(state.phase === 'scoreboard' || state.phase === 'finished') ? `<div class="card">
+                <div style="text-align:center;margin-bottom:8px"><strong>🏆 ${state.phase === 'finished' ? 'Final Podium!' : 'Round Scoreboard'} — You’re #${myRank}${myRank === 1 && state.phase === 'finished' ? ' Champion!' : ''}</strong></div>
+                ${sortedTeams.map((t, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;margin-bottom:5px;background:${t.id === me.id ? '#fff1ee' : '#f7f1e7'}"><strong>#${i + 1}</strong>${svgAvatar(t.avatar, 30)}<span style="flex:1;font-weight:800">${t.name}</span><strong style="color:var(--accent)">${t.score.toLocaleString()}</strong></div>`).join('')}
+              </div>` : ''}
+              ${state.phase === 'question' && q && !mySub ? `
+                <div class="card">
+                  <div style="font-weight:800;font-size:0.94rem;margin-bottom:10px">${q.question}</div>
+                  ${q.options
+                    ? `<div class="options-grid">${q.options.map((o, i) => `<button class="opt-tile opt-${i % 4}" onclick="submitAnswer('${me.id}', ${JSON.stringify(o).replace(/"/g, '&quot;')})"><span class="opt-letter">${LETTERS[i]}</span><span>${o}</span></button>`).join('')}</div>`
+                    : `<form onsubmit="event.preventDefault();submitAnswer('${me.id}', state.phones[${idx}].shortText)" style="display:flex;gap:8px"><input class="input" value="${ph.shortText}" oninput="setPhoneField(${idx},'shortText',this.value)" placeholder="Type your answer..."/><button type="submit" class="btn btn-primary">Send</button></form>`}
+                </div>` : ''}
+              ${(state.phase === 'question' || state.phase === 'all_in') && mySub ? `<div class="card" style="text-align:center"><strong>${state.phase === 'all_in' ? '🎉 All Answers In!' : '✅ Answer Sent!'}</strong><div style="font-size:0.84rem;color:var(--text-muted);margin-top:4px">Speed: <strong>${(mySub.elapsedMs / 1000).toFixed(1)}s</strong> • Chat &amp; Scoreboard unlocked!</div></div>` : ''}
+              ${state.phase === 'reveal' && q ? `<div class="card"><strong>Answer: ${q.answer}</strong><div style="margin-top:6px;font-weight:800;color:${mySub?.pts > 0 ? '#15803d' : '#b91c1c'}">${mySub?.pts > 0 ? '+' + mySub.pts + ' pts! (' + mySub.base + ' base + ' + mySub.speed + ' speed' + (mySub.streakBonus ? ' + ' + mySub.streakBonus + ' streak' : '') + ')' : (mySub?.pts < 0 ? mySub.pts + ' pts (Final Wager)' : '0 pts this round')}</div></div>` : ''}
+              <div class="card-dark" style="padding:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                  <span style="font-size:0.76rem;font-weight:700;opacity:0.85">React Live on TV:</span>
+                  <button class="btn btn-secondary btn-sm" onclick="playSound('confetti')">🎉 Confetti!</button>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:5px">
+                  ${EXPS.map(ex => `<button class="btn btn-sm ${me.avatar.expression === ex.id ? 'btn-secondary' : 'btn-ghost'}" onclick="setExp('${me.id}','${ex.id}')">${ex.e}</button>`).join('')}
+                </div>
+              </div>
+              <div class="card" style="padding:10px;display:flex;flex-direction:column;gap:6px">
+                <strong style="font-size:0.82rem">💬 Team Chat</strong>
+                ${!canChat ? `<div style="font-size:0.78rem;color:var(--text-muted)">🔒 ${state.chatEnabled ? 'Answer the question first to unlock chat!' : 'Host has paused chat.'}</div>` : `
+                  <div class="chat-log">${state.chat.length === 0 ? '<span style="font-size:0.76rem;color:var(--text-muted)">Say hi to teams who answered!</span>' : state.chat.map(m => `<div class="chat-msg ${m.isHost ? 'host-msg' : ''}"><span><strong>${m.senderName}:</strong> ${m.text}</span></div>`).join('')}</div>
+                  <form onsubmit="event.preventDefault();sendChat('${me.name.replace(/'/g, "\\'")}',false,state.phones[${idx}].chatText);state.phones[${idx}].chatText='';render()" style="display:flex;gap:6px">
+                    <input class="input" value="${ph.chatText}" oninput="setPhoneField(${idx},'chatText',this.value)" placeholder="Chat..."/>
+                    <button type="submit" class="btn btn-primary btn-sm">Send</button>
+                  </form>`}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('app').innerHTML = `
+        <header class="sim-bar">
+          <div style="display:flex;align-items:center;gap:10px">
+            <strong class="font-display" style="font-size:1.15rem">🎄 Family Trivia Show — Phase 2 Simulator</strong>
+            <span class="badge badge-gold">ROOM ${state.roomCode}</span>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-secondary btn-sm" onclick="spawnBot()">🤖 Spawn Bot Team</button>
+            <button class="btn btn-ghost btn-sm" onclick="location.reload()">↻ Reset Demo</button>
+          </div>
+        </header>
+        <main class="sim-grid">
+          <section class="pane" style="background:${(state.phase === 'question' || state.phase === 'all_in' || state.phase === 'reveal') && q?.bg ? (q.bg.startsWith('http') || q.bg.startsWith('data:') ? `linear-gradient(rgba(10,18,15,0.55),rgba(10,18,15,0.65)),url('${q.bg}') center/cover` : q.bg) : (th.bgImg ? `linear-gradient(rgba(10,18,15,0.55),rgba(10,18,15,0.65)),url('${th.bgImg}') center/cover` : th.bg)}">
+            <div class="pane-head"><span>📺 TV Display (Cast Screen — Zero Spoilers)</span></div>
+            <div class="pane-body">${tvHtml}</div>
+          </section>
+          <section class="pane">
+            <div class="pane-head"><span>🎙️ Host Controller (Stella’s Private Screen)</span></div>
+            <div class="pane-body">${hostMain}${hostExtras}</div>
+          </section>
+          <section class="phones-row">${phonesHtml}</section>
+        </main>
+        ${renderStudioModal(th)}
+        ${renderPickerModal()}
+        ${renderImporterModal()}`;
+    }
+
+    function renderImporterModal() {
+      if (!state.showImporter) return '';
+      return `
+        <div style="position:fixed;inset:0;background:rgba(6,14,10,0.74);z-index:85;display:flex;align-items:center;justify-content:center;padding:16px">
+          <div class="card" style="width:100%;max-width:740px;max-height:88vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h2 style="font-size:1.3rem">📊 Master Google Sheet &amp; AI Fact-Check</h2>
+              <button class="btn btn-light btn-sm" onclick="state.showImporter=false;render()">✕ Close</button>
+            </div>
+            <div style="background:#f7f1e7;padding:10px 12px;border-radius:10px;display:flex;flex-direction:column;gap:8px;font-size:0.84rem">
+              <div><strong>Choose Question Deck Tab (Option A — Mix &amp; Match with Any Theme):</strong></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                ${Object.keys(SIM_DECKS).map(name => `<button class="btn btn-sm ${(state.activeDeckName || 'Christmas 2026') === name ? 'btn-primary' : 'btn-light'}" onclick="switchSimDeck('${name}')">📋 ${name} (${SIM_DECKS[name].length} Qs)</button>`).join('')}
+              </div>
+            </div>
+            <div style="background:#f7f1e7;padding:10px 12px;border-radius:10px;display:flex;flex-direction:column;gap:8px;font-size:0.84rem">
+              <div><strong>Master Google Sheet Structure (1 <code>Themes</code> Tab + Many Question Tabs):</strong> In the full-stack app, <code>/api/template.xlsx</code> downloads the combined multi-tab workbook. In this browser preview, you can download each tab as <code>.csv</code>:</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-secondary btn-sm" onclick="downloadCsvTemplate()">📥 Active Question Tab (.csv)</button>
+                <button class="btn btn-light btn-sm" onclick="downloadThemesCsvTemplate()">🎨 Themes Tab (.csv — All Themes)</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <label class="btn btn-light btn-sm" style="cursor:pointer">📤 Upload .csv Deck<input type="file" accept=".csv" hidden onchange="uploadSimCsv(event)"/></label>
+              <button class="btn btn-primary btn-sm" onclick="runSimFactCheck()">✨ Run AI Fact-Check on Current Deck (${DECK.length} Qs)</button>
+            </div>
+            <div style="font-size:0.78rem;color:var(--text-muted)">
+              Tip: In the full-stack app (MacBook or Render.com), paste your Master Google Sheet URL (or set <code>MASTER_SHEET_URL</code>) to auto-load your <code>Themes</code> tab + every Question Deck tab with live Gemini AI fact-checking!
+            </div>
+            ${(state.simFactItems || []).length > 0 ? `
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <h3>AI Fact-Check Review (Q&amp;A + Explanations)</h3>
+                ${state.simFactItems.map(item => `
+                  <div style="padding:10px 12px;border-radius:10px;background:${item.status === 'heads_up' && !item.resolved ? '#fffbeb' : '#f0fdf4'};border:${item.status === 'heads_up' && !item.resolved ? '2px solid #f59e0b' : '1px solid #bbf7d0'};font-size:0.84rem">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                      <strong>Q${item.round}: ${item.question}</strong>
+                      <span class="badge ${item.status === 'verified' ? 'badge-green' : 'badge-gold'}">${item.status === 'verified' ? '✅ Verified' : (item.resolved || '⚠️ Heads-Up')}</span>
+                    </div>
+                    <div style="margin-top:4px;color:#374151">${item.reason}</div>
+                  </div>`).join('')}
+              </div>` : ''}
+          </div>
+        </div>`;
+    }
+
+    const SIM_DECKS = {
+      'Christmas 2026': JSON.parse(JSON.stringify(DECK)),
+      'Family Classics': [
+        { id: 'fc1', round: 1, type: 'multiple_choice', question: 'Which planet in our solar system has the most moons?', media: '🪐', options: ['Jupiter', 'Saturn', 'Uranus', 'Neptune'], answer: 'Saturn', explanation: 'Saturn leads the solar system with over 140 confirmed moons, including Titan!', timer: 25, note: 'Science warm-up!' },
+        { id: 'fc2', round: 2, type: 'true_false', question: 'True or False: Octopuses have three hearts.', media: '🐙', options: ['True', 'False'], answer: 'True', explanation: 'Two hearts pump blood to the gills, and a third pumps it to the rest of the body!', timer: 20, note: 'Ocean fact!' },
+        { id: 'fc3', round: 3, type: 'short_answer', question: 'What is our family’s favorite Friday night dinner?', media: '🍕', answer: 'Pizza', explanation: 'Family Insider question — AI Fact-Check skips family lore!', timer: 30, doublePoints: true, note: 'Customize with your own family lore!' },
+      ],
+    };
+    state.activeDeckName = 'Christmas 2026';
+    window.switchSimDeck = (name) => {
+      if (!SIM_DECKS[name]) return;
+      state.activeDeckName = name;
+      DECK.length = 0;
+      JSON.parse(JSON.stringify(SIM_DECKS[name])).forEach(q => DECK.push(q));
+      state.qIndex = -1;
+      state.phase = 'lobby';
+      state.simFactItems = [];
+      tone(523, 0.1); tone(659, 0.14, 0.07);
+      render();
+    };
+    window.downloadCsvTemplate = () => {
+      const headers = ['round','type','question','media','option_a','option_b','option_c','option_d','correct_answer','answer_explanation','timer_sec','double_points','final_wager','question_background','host_note','family_insider'];
+      const rows = DECK.map(q => [
+        q.round, q.type, q.question, q.media || '',
+        q.options?.[0] || '', q.options?.[1] || '', q.options?.[2] || '', q.options?.[3] || '',
+        q.answer, q.explanation, q.timer, q.doublePoints ? 'TRUE' : 'FALSE', q.finalWager ? 'TRUE' : 'FALSE',
+        q.bg || '', q.note || '', 'FALSE'
+      ].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(','));
+      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'family-trivia-question-tab.csv'; a.click();
+    };
+    window.downloadThemesCsvTemplate = () => {
+      const headers = ['theme_id','theme_name','show_title','logo_emoji','logo_image_url','contest_background_url','bg_primary','bg_surface','accent','accent_secondary','font_display','team_colors'];
+      const rows = Object.values(THEMES).map(t => [
+        t.id, t.name, t.title, t.logo || '✨', t.logoImg || '', t.bgImg || '',
+        t.bg, t.surf, t.acc, t.sec, t.font || "'Fredoka', sans-serif",
+        (state.customColorsByTheme[t.id] || t.colors || []).join(',')
+      ].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(','));
+      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'family-trivia-themes-tab.csv'; a.click();
+    };
+    window.runSimFactCheck = () => {
+      state.simFactItems = DECK.map(q => ({
+        round: q.round,
+        question: q.question,
+        status: q.explanation && q.explanation.length > 15 ? 'verified' : 'heads_up',
+        reason: q.explanation && q.explanation.length > 15
+          ? 'Answer and background explanation are consistent and verified!'
+          : 'Explanation is short — consider adding a fun fact for players after reveal.',
+      }));
+      tone(523, 0.12); tone(784, 0.18, 0.08);
+      render();
+    };
+    window.uploadSimCsv = (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const lines = String(r.result || '').split(/\r?\n/).filter(Boolean);
+        if (lines.length < 2) return;
+        const parsed = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].match(/(".*?"|[^,]+)(?=\s*,|\s*$)/g)?.map(s => s.replace(/^"|"$/g, '').replace(/""/g, '"')) || [];
+          if (!cols[2] || !cols[8]) continue;
+          const opts = [cols[4], cols[5], cols[6], cols[7]].filter(Boolean);
+          parsed.push({
+            id: 'q' + i, round: Number(cols[0]) || i, type: cols[1] || 'multiple_choice',
+            question: cols[2], media: cols[3] || undefined, options: opts.length ? opts : undefined,
+            answer: cols[8], explanation: cols[9] || '', timer: Number(cols[10]) || 25,
+            doublePoints: cols[11] === 'TRUE', finalWager: cols[12] === 'TRUE',
+            bg: cols[13] || undefined, note: cols[14] || '',
+          });
+        }
+        if (parsed.length) {
+          DECK.length = 0;
+          parsed.forEach(x => DECK.push(x));
+          window.runSimFactCheck();
+        }
+      };
+      r.readAsText(f);
+    };
+
+    const PRESET_IDS = ['christmas', 'thanksgiving', 'birthday', 'classic'];
+    const DEFAULT_THEME_COPIES = JSON.parse(JSON.stringify(THEMES));
+    const SIM_MEDIA = [
+      { title: 'Christmas Tree Lights', url: 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=900&q=75', tags: 'christmas snow tree holiday winter' },
+      { title: 'Cozy Fireplace', url: 'https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=900&q=75', tags: 'christmas fireplace cozy' },
+      { title: 'Autumn Pumpkins', url: 'https://images.unsplash.com/photo-1507041957456-9c397ce39c97?auto=format&fit=crop&w=900&q=75', tags: 'thanksgiving autumn fall pumpkin' },
+      { title: 'Birthday Balloons', url: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=900&q=75', tags: 'birthday party balloons confetti' },
+      { title: 'Fireworks Night', url: 'https://images.unsplash.com/photo-1467810563316-b5476525c0f9?auto=format&fit=crop&w=900&q=75', tags: 'fireworks celebration party' },
+      { title: 'Stage Lights', url: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=900&q=75', tags: 'trivia game show stage' },
+    ];
+    state.mediaResults = SIM_MEDIA;
+    state.studioTab = 'style';
+    try {
+      const saved = JSON.parse(localStorage.getItem('stella_custom_themes') || '{}');
+      Object.assign(THEMES, saved);
+    } catch {}
+
+    function renderStudioModal(th) {
+      if (!state.showStudio) return '';
+      const isPreset = PRESET_IDS.includes(th.id);
+      const previewBg = th.bgImg
+        ? `linear-gradient(rgba(10,18,15,0.48),rgba(10,18,15,0.62)),url('${th.bgImg}') center/cover`
+        : th.bg;
+      return `
+        <div style="position:fixed;inset:0;background:rgba(6,14,10,0.74);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px">
+          <div class="card" style="width:100%;max-width:860px;max-height:92vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h2 style="font-size:1.35rem">🎨 Stella’s Theme &amp; Media Studio</h2>
+              <button class="btn btn-light btn-sm" onclick="state.showStudio=false;render()">✕ Close Studio</button>
+            </div>
+
+            <div style="border-radius:14px;padding:16px 20px;background:${previewBg};color:#fff;display:flex;align-items:center;justify-content:space-between;min-height:96px">
+              <div style="display:flex;align-items:center;gap:12px">
+                ${th.logoImg ? `<img src="${th.logoImg}" style="width:52px;height:52px;border-radius:12px;object-fit:cover;border:2px solid rgba(255,255,255,0.35)"/>` : `<span style="font-size:2.2rem">${th.logo}</span>`}
+                <div>
+                  <div id="studio-preview-title" style="font-family:${th.font || "'Fredoka', sans-serif"};font-size:1.35rem;font-weight:700">${th.title}</div>
+                  <div id="studio-preview-sub" style="font-size:0.8rem;opacity:0.85">Live 16:9 TV Preview • ${th.name}</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <span class="badge" style="background:${th.acc};color:#fff">Accent</span>
+                <span class="badge" style="background:${th.sec};color:#1c1917">Highlight</span>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;border-bottom:2px solid #ece3d5;padding-bottom:10px;flex-wrap:wrap">
+              <button class="btn btn-sm ${state.studioTab === 'style' ? 'btn-primary' : 'btn-light'}" onclick="state.studioTab='style';render()">1. Themes &amp; Style</button>
+              <button class="btn btn-sm ${state.studioTab === 'branding' ? 'btn-primary' : 'btn-light'}" onclick="state.studioTab='branding';render()">2. Logo &amp; Contest Background</button>
+              <button class="btn btn-sm ${state.studioTab === 'questions' ? 'btn-primary' : 'btn-light'}" onclick="state.studioTab='questions';render()">3. Per-Question Backgrounds (${DECK.length})</button>
+            </div>
+
+            ${state.studioTab === 'style' ? `
+              <div style="background:#f7f1e7;padding:12px;border-radius:12px;display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+                  <strong style="font-size:0.86rem">Theme Library</strong>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                    <button class="btn btn-light btn-sm" onclick="exportSimThemesJson()">⬇️ Export JSON</button>
+                    <label class="btn btn-light btn-sm" style="cursor:pointer">⬆️ Import JSON<input type="file" accept=".json,application/json" hidden onchange="importSimThemesJson(event)"/></label>
+                    <button class="btn btn-secondary btn-sm" onclick="createBlankTheme()">➕ New Custom Theme</button>
+                  </div>
+                </div>
+                ${state.studioNotice ? `<div style="font-size:0.78rem;font-weight:700;color:#15803d;background:#dcfce7;padding:5px 10px;border-radius:8px">${state.studioNotice}</div>` : ''}
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  ${Object.values(THEMES).map(t => `<button class="btn btn-sm ${state.themeId === t.id ? 'btn-primary' : 'btn-light'}" onclick="setTheme('${t.id}')">${PRESET_IDS.includes(t.id) ? t.logo : '⭐'} ${t.name}</button>`).join('')}
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+                <div><label style="font-size:0.76rem;font-weight:700">Theme Name</label><input class="input" value="${th.name}" oninput="editThemeField('name',this.value)"/></div>
+                <div><label style="font-size:0.76rem;font-weight:700">Show Title on TV</label><input class="input" value="${th.title}" oninput="editThemeField('title',this.value)"/></div>
+                <div><label style="font-size:0.76rem;font-weight:700">Display Font</label>
+                  <select class="input" onchange="editThemeField('font',this.value)">
+                    <option value="'Fredoka', sans-serif" ${(th.font || "'Fredoka', sans-serif").includes('Fredoka') ? 'selected' : ''}>Playful (Fredoka)</option>
+                    <option value="'Plus Jakarta Sans', sans-serif" ${(th.font || '').includes('Jakarta') ? 'selected' : ''}>Clean Modern</option>
+                    <option value="Georgia, serif" ${(th.font || '').includes('Georgia') ? 'selected' : ''}>Classic Serif</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:0.82rem;font-weight:700">
+                <label>Background <input type="color" value="${th.bg}" onchange="editThemeField('bg',this.value)"/></label>
+                <label>Accent <input type="color" value="${th.acc}" onchange="editThemeField('acc',this.value)"/></label>
+                <label>Highlight <input type="color" value="${th.sec}" onchange="editThemeField('sec',this.value)"/></label>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #ece3d5;padding-top:12px">
+                <button id="studio-save-btn" class="btn btn-primary btn-sm" onclick="saveThemeInPlace()">💾 Save Changes to “${th.name}”</button>
+                <button class="btn btn-light btn-sm" onclick="state.saveAsOpen=true;state.saveAsName=THEMES[state.themeId].name+' Copy';render()">📄 Save as New Theme</button>
+                ${isPreset
+                  ? `<button class="btn btn-light btn-sm" style="margin-left:auto" onclick="resetPresetTheme('${th.id}')">↺ Reset Preset</button>`
+                  : `<button class="btn btn-light btn-sm" style="margin-left:auto;color:#b91c1c" onclick="state.confirmDeleteTheme=true;render()">🗑️ Delete Theme</button>`}
+              </div>
+              ${state.saveAsOpen ? `
+                <form onsubmit="event.preventDefault();saveAsNewTheme()" style="display:flex;gap:8px;background:#f7f1e7;padding:10px;border-radius:10px">
+                  <input class="input" value="${state.saveAsName || ''}" oninput="state.saveAsName=this.value" placeholder="New theme name (e.g. Christmas 2026)..."/>
+                  <button type="submit" class="btn btn-primary btn-sm">Create</button>
+                  <button type="button" class="btn btn-light btn-sm" onclick="state.saveAsOpen=false;render()">Cancel</button>
+                </form>` : ''}
+              ${state.confirmDeleteTheme ? `
+                <div class="confirm-bar">
+                  <span><strong>Are you sure?</strong> Delete custom theme “${th.name}”?</span>
+                  <div style="display:flex;gap:6px">
+                    <button class="btn btn-primary btn-sm" onclick="deleteCustomTheme('${th.id}')">Yes, Delete</button>
+                    <button class="btn btn-light btn-sm" onclick="state.confirmDeleteTheme=false;render()">Cancel</button>
+                  </div>
+                </div>` : ''}
+            ` : ''}
+
+            ${state.studioTab === 'branding' ? `
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                <div style="background:#f7f1e7;padding:14px;border-radius:14px;display:flex;flex-direction:column;gap:10px">
+                  <h3>Show Logo</h3>
+                  <div style="display:flex;align-items:center;gap:12px">
+                    <div style="width:64px;height:64px;border-radius:14px;background:${th.bg};display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:2rem">
+                      ${th.logoImg ? `<img src="${th.logoImg}" style="width:100%;height:100%;object-fit:cover"/>` : th.logo}
+                    </div>
+                    <input class="input" value="${th.logo}" oninput="editThemeField('logo',this.value);editThemeField('logoImg','')" placeholder="Emoji"/>
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <button class="btn btn-primary btn-sm" onclick="openMediaPicker('logo')">🖼️ Choose Image / GIF...</button>
+                    ${th.logoImg ? `<button class="btn btn-light btn-sm" onclick="editThemeField('logoImg','')">Reset to Emoji</button>` : ''}
+                  </div>
+                </div>
+                <div style="background:#f7f1e7;padding:14px;border-radius:14px;display:flex;flex-direction:column;gap:10px">
+                  <h3>Contest-Wide Background</h3>
+                  <div style="width:100%;aspect-ratio:16/9;border-radius:10px;background:${previewBg};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.84rem">
+                    ${th.bgImg ? '' : 'Using Solid Theme Color'}
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <button class="btn btn-primary btn-sm" onclick="openMediaPicker('contestBg')">🖼️ Choose Photo / GIF...</button>
+                    ${th.bgImg ? `<button class="btn btn-light btn-sm" onclick="editThemeField('bgImg','')">Use Solid Color</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.studioTab === 'questions' ? `
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="font-size:0.84rem;color:var(--text-muted)">Pick a custom TV background for any question, or leave it blank to inherit the Contest Background.</div>
+                ${DECK.map((dq, idx) => {
+                  const isImg = dq.bg && (dq.bg.startsWith('http') || dq.bg.startsWith('data:'));
+                  return `<div style="display:flex;align-items:center;gap:10px;background:#f7f1e7;padding:8px 12px;border-radius:12px">
+                    <div style="width:84px;aspect-ratio:16/9;border-radius:7px;overflow:hidden;background:${dq.bg && !isImg ? dq.bg : '#ded6c8'};display:flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:700;color:#56645c;flex-shrink:0">
+                      ${isImg ? `<img src="${dq.bg}" style="width:100%;height:100%;object-fit:cover"/>` : (dq.bg ? '' : 'Default')}
+                    </div>
+                    <div style="flex:1"><strong style="font-size:0.86rem">Question ${dq.round}</strong><div style="font-size:0.78rem;color:var(--text-muted)">${dq.question}</div></div>
+                    <button class="btn btn-primary btn-sm" onclick="openMediaPicker('questionBg', ${idx})">🖼️ ${dq.bg ? 'Change...' : 'Choose Background...'}</button>
+                    ${dq.bg ? `<button class="btn btn-light btn-sm" onclick="DECK[${idx}].bg='';render()">Reset</button>` : ''}
+                  </div>`;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>`;
+    }
+
+    function renderPickerModal() {
+      if (!state.pickerTarget) return '';
+      const qNum = DECK[state.pickerQIdx]?.round || 1;
+      return `
+        <div style="position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:95;display:flex;align-items:center;justify-content:center;padding:16px">
+          <div class="card" style="width:100%;max-width:740px;max-height:88vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h3>${state.pickerTarget === 'logo' ? 'Choose Show Logo' : state.pickerTarget === 'contestBg' ? 'Choose Contest-Wide Background' : 'Choose Background for Question ' + qNum}</h3>
+              <button class="btn btn-light btn-sm" onclick="state.pickerTarget=null;render()">✕ Cancel</button>
+            </div>
+            ${state.pickerTarget === 'questionBg' ? `
+              <div style="display:flex;align-items:center;gap:10px;background:#f7f1e7;padding:8px 12px;border-radius:10px">
+                <strong style="font-size:0.84rem">Apply to Question:</strong>
+                <select class="input" style="flex:1" onchange="state.pickerQIdx=Number(this.value);render()">
+                  ${DECK.map((dq, i) => `<option value="${i}" ${i === state.pickerQIdx ? 'selected' : ''}>Question ${dq.round} — ${dq.question.slice(0, 44)}</option>`).join('')}
+                </select>
+              </div>` : ''}
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-sm ${(state.pickerTab || 'search') === 'search' ? 'btn-primary' : 'btn-light'}" onclick="state.pickerTab='search';render()">🔍 Search Photos &amp; GIFs</button>
+              <button class="btn btn-sm ${state.pickerTab === 'upload' ? 'btn-primary' : 'btn-light'}" onclick="state.pickerTab='upload';render()">📤 Upload from Computer</button>
+            </div>
+            ${(state.pickerTab || 'search') === 'search' ? `
+              <form onsubmit="event.preventDefault();searchSimMedia(state.mediaQuery)" style="display:flex;gap:8px">
+                <input class="input" value="${state.mediaQuery || ''}" oninput="state.mediaQuery=this.value" placeholder="Search photos &amp; GIFs (e.g. christmas, fireworks, autumn)..."/>
+                <button type="submit" class="btn btn-primary btn-sm">Search</button>
+              </form>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                ${['Christmas', 'Thanksgiving', 'Birthday', 'Fireworks', 'Stage'].map(ch => `<button class="btn btn-light btn-sm" onclick="state.mediaQuery='${ch}';searchSimMedia('${ch}')">${ch}</button>`).join('')}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px">
+                ${(state.mediaResults || []).slice(0, 9).map(m => `
+                  <button onclick="state.selectedMediaUrl='${m.url}';render()" style="padding:0;border:${state.selectedMediaUrl === m.url ? '3px solid var(--accent)' : '2px solid #e2d9cb'};border-radius:12px;overflow:hidden;background:#fff;cursor:pointer;text-align:left">
+                    <div style="width:100%;aspect-ratio:16/9;overflow:hidden;background:#111"><img src="${m.url}" alt="${m.title}" style="width:100%;height:100%;object-fit:cover;display:block"/></div>
+                    <div style="padding:6px 8px;font-size:0.78rem;font-weight:700;color:#1c2420;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.title}</div>
+                  </button>`).join('')}
+              </div>
+            ` : `
+              <label class="btn btn-secondary" style="cursor:pointer;align-self:flex-start">📤 Choose Photo or GIF from Computer<input type="file" accept="image/*" hidden onchange="uploadSimMedia(event)"/></label>
+              ${state.selectedMediaUrl ? `<div style="width:100%;max-width:400px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:2px solid var(--accent)"><img src="${state.selectedMediaUrl}" style="width:100%;height:100%;object-fit:cover"/></div>` : ''}
+            `}
+            <div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #ece3d5;padding-top:10px">
+              <button class="btn btn-light" onclick="state.pickerTarget=null;render()">Cancel</button>
+              <button class="btn btn-primary" ${!state.selectedMediaUrl ? 'disabled' : ''} onclick="applySelectedMedia()">
+                ${state.pickerTarget === 'logo' ? 'Apply as Show Logo' : state.pickerTarget === 'contestBg' ? 'Apply as Contest Background' : 'Apply to Question ' + qNum}
+              </button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function persistSimThemes() {
+      try { localStorage.setItem('stella_custom_themes', JSON.stringify(THEMES)); } catch {}
+    }
+    window.editThemeField = (k, v) => {
+      THEMES[state.themeId][k] = v;
+      if (k === 'title') {
+        const el = document.getElementById('studio-preview-title');
+        if (el) el.textContent = v;
+        return;
+      }
+      if (k === 'name') {
+        const sub = document.getElementById('studio-preview-sub');
+        const btn = document.getElementById('studio-save-btn');
+        if (sub) sub.textContent = 'Live 16:9 TV Preview • ' + v;
+        if (btn) btn.textContent = '💾 Save Changes to “' + v + '”';
+        return;
+      }
+      if (k === 'logo') {
+        THEMES[state.themeId].logoImg = '';
+        return;
+      }
+      if (k === 'font') document.documentElement.style.setProperty('--font-display', v);
+      render();
+    };
+    window.saveThemeInPlace = () => {
+      THEMES[state.themeId].colors = state.customColorsByTheme[state.themeId] || THEMES[state.themeId].colors;
+      persistSimThemes();
+      tone(523, 0.12); tone(784, 0.18, 0.09);
+      render();
+    };
+    window.saveAsNewTheme = () => {
+      const name = (state.saveAsName || '').trim();
+      if (!name) return;
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36).slice(-3);
+      THEMES[slug] = { ...THEMES[state.themeId], id: slug, name };
+      state.themeId = slug;
+      state.saveAsOpen = false;
+      persistSimThemes();
+      tone(523, 0.12); tone(784, 0.18, 0.09);
+      render();
+    };
+    window.createBlankTheme = () => {
+      const slug = 'custom-' + Date.now().toString(36).slice(-4);
+      THEMES[slug] = { id: slug, name: 'New Custom Theme', title: "Stella's New Trivia", logo: '✨', bg: '#16324f', surf: '#20456b', acc: '#e85d4a', sec: '#f2b705', colors: ['#e85d4a', '#0284c7', '#f2b705', '#10b981'] };
+      state.themeId = slug;
+      persistSimThemes();
+      syncUnjoinedPhones();
+      render();
+    };
+    window.deleteCustomTheme = (id) => {
+      if (PRESET_IDS.includes(id)) return;
+      delete THEMES[id];
+      state.themeId = 'christmas';
+      state.confirmDeleteTheme = false;
+      persistSimThemes();
+      syncUnjoinedPhones();
+      render();
+    };
+    window.resetPresetTheme = (id) => {
+      if (!DEFAULT_THEME_COPIES[id]) return;
+      THEMES[id] = JSON.parse(JSON.stringify(DEFAULT_THEME_COPIES[id]));
+      delete state.customColorsByTheme[id];
+      persistSimThemes();
+      syncUnjoinedPhones();
+      render();
+    };
+    window.exportSimThemesJson = () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        themes: Object.values(THEMES).map(t => ({
+          ...t,
+          colors: state.customColorsByTheme[t.id] || t.colors,
+        })),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'family-trivia-themes.json';
+      a.click();
+      state.studioNotice = '✅ Exported family-trivia-themes.json!';
+      render();
+    };
+    window.importSimThemesJson = (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(String(r.result || '{}'));
+          const list = Array.isArray(parsed)
+            ? parsed
+            : Array.isArray(parsed.themes)
+              ? parsed.themes
+              : Object.values(parsed.themes || parsed);
+          let count = 0;
+          list.forEach(item => {
+            if (!item || !item.id || !item.name) return;
+            THEMES[item.id] = {
+              id: item.id,
+              name: item.name,
+              title: item.title || item.showTitle || item.name,
+              logo: item.logo || item.logoEmoji || '✨',
+              logoImg: item.logoImg || item.logoImageUrl || '',
+              bgImg: item.bgImg || item.contestBackgroundUrl || '',
+              bg: item.bg || item.bgPrimary || '#16324f',
+              surf: item.surf || item.bgSurface || '#20456b',
+              acc: item.acc || item.accent || '#e85d4a',
+              sec: item.sec || item.accentSecondary || '#f2b705',
+              font: item.font || item.fontDisplay || "'Fredoka', sans-serif",
+              colors: Array.isArray(item.colors || item.teamColors) ? (item.colors || item.teamColors) : ['#e85d4a', '#0284c7', '#f2b705', '#10b981'],
+            };
+            count++;
+          });
+          persistSimThemes();
+          state.studioNotice = count > 0 ? `✅ Imported ${count} theme${count === 1 ? '' : 's'}!` : '⚠️ No valid themes found in JSON.';
+          tone(523, 0.12); tone(784, 0.18, 0.08);
+          render();
+        } catch {
+          state.studioNotice = '⚠️ Could not parse JSON file.';
+          render();
+        }
+      };
+      r.readAsText(f);
+    };
+    window.openMediaPicker = (target, qIdx = 0) => {
+      state.pickerTarget = target;
+      state.pickerQIdx = qIdx;
+      state.pickerTab = 'search';
+      state.selectedMediaUrl = '';
+      render();
+    };
+    window.applySelectedMedia = () => {
+      const url = state.selectedMediaUrl;
+      if (!url) return;
+      if (state.pickerTarget === 'logo') THEMES[state.themeId].logoImg = url;
+      else if (state.pickerTarget === 'contestBg') THEMES[state.themeId].bgImg = url;
+      else if (state.pickerTarget === 'questionBg') DECK[state.pickerQIdx].bg = url;
+      persistSimThemes();
+      state.pickerTarget = null;
+      tone(660, 0.12);
+      render();
+    };
+    window.uploadSimMedia = (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { state.selectedMediaUrl = r.result; render(); };
+      r.readAsDataURL(f);
+    };
+    window.searchSimMedia = async (q) => {
+      const term = (q || '').trim().toLowerCase();
+      let res = SIM_MEDIA.filter(m => !term || m.title.toLowerCase().includes(term) || m.tags.includes(term));
+      if (term) {
+        try {
+          const resp = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(term)}&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`);
+          const data = await resp.json();
+          Object.values(data.query?.pages || {}).forEach(p => {
+            const url = p.imageinfo?.[0]?.thumburl;
+            if (url) res.push({ title: (p.title || '').replace(/^File:/, ''), url, tags: term });
+          });
+        } catch {}
+      }
+      state.mediaResults = res.length ? res : SIM_MEDIA;
+      render();
+    };
+
+    window.setTheme = (id) => { state.themeId = id; state.confirmDeleteTheme = false; state.saveAsOpen = false; if (THEMES[id]?.font) document.documentElement.style.setProperty('--font-display', THEMES[id].font); syncUnjoinedPhones(); render(); };
+    window.addThemeColor = (hex) => { const cur = [...(state.customColorsByTheme[state.themeId] || THEMES[state.themeId].colors)]; if (!cur.includes(hex)) { cur.push(hex); state.customColorsByTheme[state.themeId] = cur; syncUnjoinedPhones(); render(); } };
+    window.removeThemeColor = (hex) => { const cur = [...(state.customColorsByTheme[state.themeId] || THEMES[state.themeId].colors)]; if (cur.length > 2) { state.customColorsByTheme[state.themeId] = cur.filter(c => c !== hex); syncUnjoinedPhones(); render(); } };
+    window.resetThemeColors = () => { delete state.customColorsByTheme[state.themeId]; syncUnjoinedPhones(); render(); };
+    window.togglePause = () => { state.paused = !state.paused; render(); };
+    window.addTime = () => { state.timerMs += 15000; state.timerTotalMs += 15000; render(); };
+    window.setPhoneField = (idx, k, v) => { state.phones[idx][k] = v; if (k !== 'name' && k !== 'shortText' && k !== 'chatText' && k !== 'wagerDraft') render(); };
+    window.togglePhoneBoard = (idx) => { state.phones[idx].showBoard = !state.phones[idx].showBoard; render(); };
+    window.setExp = (teamId, exp) => { const t = state.teams.find(x => x.id === teamId); if (t) { t.avatar.expression = exp; t.lastReactAt = Date.now(); tone(660, 0.1, 0, 'sine'); tone(880, 0.14, 0.06, 'sine'); render(); } };
+    window.gradeSub = (teamId, g) => { if (state.submissions[teamId]) state.submissions[teamId].grade = g; render(); };
+    window.askOverride = (teamId, delta) => { const t = state.teams.find(x => x.id === teamId); if (t && delta) { state.pendingOverride = { teamId, name: t.name, delta }; render(); } };
+    window.confirmOverride = () => { if (!state.pendingOverride) return; const t = state.teams.find(x => x.id === state.pendingOverride.teamId); if (t) t.score = Math.max(0, t.score + state.pendingOverride.delta); state.pendingOverride = null; render(); };
+    window.delChat = (id) => { state.chat = state.chat.filter(m => m.id !== id); render(); };
+    window.joinPhone = joinPhone;
+    window.spawnBot = spawnBot;
+    window.startNextQuestion = startNextQuestion;
+    window.beginActiveQuestion = beginActiveQuestion;
+    window.lockWager = lockWager;
+    window.submitAnswer = submitAnswer;
+    window.reveal = reveal;
+    window.advanceFromReveal = advanceFromReveal;
+    window.publishPodium = publishPodium;
+    window.playSound = playSound;
+    window.sendChat = sendChat;
+    window.state = state;
+    window.DECK = DECK;
+
+    render();
+  </script>
+</body>
+</html>
