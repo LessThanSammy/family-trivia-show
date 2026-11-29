@@ -133,6 +133,27 @@ export class GameEngine {
     return saved;
   }
 
+  deleteTheme(roomCode: string, themeId: string): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room) return false;
+    const ok = this.themeStore.deleteTheme(themeId);
+    if (ok && room.settings.themeId === themeId) {
+      room.settings.themeId = DEFAULT_THEME_ID;
+      room.settings.customThemeColors = undefined;
+    }
+    return ok;
+  }
+
+  resetTheme(roomCode: string, themeId: string): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room) return false;
+    const reset = this.themeStore.resetPresetTheme(themeId);
+    if (!reset) return false;
+    room.settings.themeId = reset.id;
+    room.settings.customThemeColors = undefined;
+    return true;
+  }
+
   setQuestionBackground(roomCode: string, questionId: string, background: string): boolean {
     const room = this.getRoom(roomCode);
     if (!room) return false;

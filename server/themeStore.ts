@@ -80,4 +80,11 @@ export class ThemeStore {
     if (ok) this.persist();
     return ok;
   }
+
+  resetPresetTheme(id: string): ThemeConfig | undefined {
+    if (!STARTER_THEMES[id]) return undefined;
+    this.customThemes.delete(id);
+    this.persist();
+    return STARTER_THEMES[id];
+  }
 }

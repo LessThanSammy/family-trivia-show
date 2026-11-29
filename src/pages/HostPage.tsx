@@ -39,10 +39,11 @@ export const HostPage: React.FC = () => {
     delta: number;
   } | null>(null);
 
-  // Host Chat & Color Modal
+  // Host Chat, Color Modal & Theme Studio Modal
   const [chatText, setChatText] = useState('');
   const [colorModalOpen, setColorModalOpen] = useState(false);
   const [newColorHex, setNewColorHex] = useState('#2563eb');
+  const [studioOpen, setStudioOpen] = useState(false);
 
   useEffect(() => {
     const socket = createGameSocket();
@@ -360,9 +361,13 @@ export const HostPage: React.FC = () => {
             </label>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-              <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                Deck: <strong>Christmas Starter Pack ({state.totalQuestions} questions, Q6 = Final Wager)</strong>
-              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setStudioOpen(true)}
+              >
+                🎨 Open Theme &amp; Media Studio
+              </button>
               <button
                 type="button"
                 id="btn-host-start"
@@ -375,20 +380,22 @@ export const HostPage: React.FC = () => {
           </section>
         )}
 
-        {state.phase === 'lobby' && (
-          <ThemeStudio
-            activeTheme={state.theme}
-            savedThemes={state.savedThemes}
-            allQuestions={state.allQuestions}
-            onSelectTheme={(themeId) =>
-              emit('update_settings', { settings: { themeId, customThemeColors: undefined } })
-            }
-            onSaveTheme={(theme) => emit('save_theme', { theme })}
-            onSetQuestionBackground={(questionId, background) =>
-              emit('set_question_background', { questionId, background })
-            }
-          />
-        )}
+        <ThemeStudio
+          open={studioOpen}
+          onClose={() => setStudioOpen(false)}
+          activeTheme={state.theme}
+          savedThemes={state.savedThemes}
+          allQuestions={state.allQuestions}
+          onSelectTheme={(themeId) =>
+            emit('update_settings', { settings: { themeId, customThemeColors: undefined } })
+          }
+          onSaveTheme={(theme) => emit('save_theme', { theme })}
+          onDeleteTheme={(themeId) => emit('delete_theme', { themeId })}
+          onResetTheme={(themeId) => emit('reset_theme', { themeId })}
+          onSetQuestionBackground={(questionId, background) =>
+            emit('set_question_background', { questionId, background })
+          }
+        />
 
         {/* WAGER PHASE HOST CONTROLS */}
         {state.phase === 'wager' && (

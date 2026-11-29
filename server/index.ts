@@ -396,6 +396,20 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('delete_theme', (payload: { roomCode: string; themeId: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.deleteTheme(code, payload.themeId)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on('reset_theme', (payload: { roomCode: string; themeId: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.resetTheme(code, payload.themeId)) {
+      broadcastRoom(code);
+    }
+  });
+
   socket.on('set_question_background', (payload: { roomCode: string; questionId: string; background: string }) => {
     const code = payload.roomCode.toUpperCase();
     if (engine.setQuestionBackground(code, payload.questionId, payload.background)) {
