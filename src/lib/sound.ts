@@ -89,11 +89,38 @@ export const tvSounds = {
           playTone(110 + (i % 2) * 18, 0.05, i * 0.08, 'triangle', 0.08);
         }
         break;
-      case 'applause':
-        for (let i = 0; i < 10; i++) {
-          playNoise(0.18, i * 0.1, 0.07);
+      case 'applause': {
+        const ctx = getCtx();
+        if (!ctx) break;
+        const clapCount = 42;
+        for (let i = 0; i < clapCount; i++) {
+          const progress = i / clapCount;
+          // Natural crowd swell then fade
+          const env = progress < 0.2 ? progress / 0.2 : progress > 0.72 ? (1 - progress) / 0.28 : 1;
+          const offset = progress * 1.9 + Math.random() * 0.09;
+          const dur = 0.038 + Math.random() * 0.035;
+          const bufLen = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let j = 0; j < bufLen; j++) {
+            const decay = Math.pow(1 - j / bufLen, 2.2);
+            ch[j] = (Math.random() * 2 - 1) * decay;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 850 + Math.random() * 1550;
+          bp.Q.value = 1.2 + Math.random() * 1.4;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.045 + env * 0.065, ctx.currentTime + offset);
+          src.connect(bp);
+          bp.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(ctx.currentTime + offset);
         }
         break;
+      }
       case 'buzzer':
         playTone(135, 0.45, 0, 'sawtooth', 0.16);
         playTone(128, 0.45, 0, 'square', 0.1);

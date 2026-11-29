@@ -39,8 +39,10 @@ export const HostPage: React.FC = () => {
     delta: number;
   } | null>(null);
 
-  // Host Chat
+  // Host Chat & Color Modal
   const [chatText, setChatText] = useState('');
+  const [colorModalOpen, setColorModalOpen] = useState(false);
+  const [newColorHex, setNewColorHex] = useState('#2563eb');
 
   useEffect(() => {
     const socket = createGameSocket();
@@ -213,51 +215,136 @@ export const HostPage: React.FC = () => {
 
             <div>
               <div style={{ fontWeight: 700, fontSize: '0.86rem', marginBottom: 6 }}>
-                Theme Team Colors (Unique per team — click a swatch to remove, or add one):
+                Theme Team Colors (Unique per team):
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                 {(state.settings.customThemeColors ?? state.theme.teamColors).map((hex) => (
-                  <button
+                  <span
                     key={hex}
-                    type="button"
-                    title={`Remove ${hex}`}
-                    onClick={() => {
-                      const cur = state.settings.customThemeColors ?? state.theme.teamColors;
-                      if (cur.length <= 2) return;
-                      emit('update_settings', {
-                        settings: { customThemeColors: cur.filter((c) => c !== hex) },
-                      });
-                    }}
+                    title={hex}
                     style={{
-                      width: 28,
-                      height: 28,
+                      width: 26,
+                      height: 26,
                       borderRadius: '50%',
                       background: hex,
                       border: '2px solid #18181b',
-                      cursor: 'pointer',
+                      display: 'inline-block',
                     }}
                   />
                 ))}
-                <label
+                <button
+                  type="button"
                   className="btn btn-light btn-sm"
-                  style={{ cursor: 'pointer', position: 'relative', overflow: 'hidden' }}
+                  onClick={() => setColorModalOpen(true)}
                 >
-                  + Add Color
-                  <input
-                    type="color"
-                    style={{ position: 'absolute', opacity: 0, inset: 0, cursor: 'pointer' }}
-                    onChange={(e) => {
-                      const cur = state.settings.customThemeColors ?? state.theme.teamColors;
-                      if (!cur.includes(e.target.value)) {
-                        emit('update_settings', {
-                          settings: { customThemeColors: [...cur, e.target.value] },
-                        });
-                      }
-                    }}
-                  />
-                </label>
+                  Edit Colors
+                </button>
               </div>
             </div>
+
+            {colorModalOpen && (
+              <div
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  background: 'rgba(0,0,0,0.6)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  zIndex: 60,
+                  padding: 16,
+                }}
+              >
+                <div className="card" style={{ maxWidth: 420, width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h3 style={{ margin: 0 }}>Edit Theme Team Colors</h3>
+                    <button
+                      type="button"
+                      className="btn btn-light btn-sm"
+                      onClick={() => setColorModalOpen(false)}
+                    >
+                      Done
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {(state.settings.customThemeColors ?? state.theme.teamColors).map((hex) => {
+                      const cur = state.settings.customThemeColors ?? state.theme.teamColors;
+                      return (
+                        <div
+                          key={hex}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 10,
+                            background: '#f7f1e7',
+                            padding: '8px 12px',
+                            borderRadius: 10,
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: 24,
+                              height: 24,
+                              borderRadius: '50%',
+                              background: hex,
+                              border: '2px solid #18181b',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span style={{ flex: 1, fontWeight: 700, fontFamily: 'monospace' }}>{hex}</span>
+                          <button
+                            type="button"
+                            className="btn btn-light btn-sm"
+                            disabled={cur.length <= 2}
+                            onClick={() =>
+                              emit('update_settings', {
+                                settings: { customThemeColors: cur.filter((c) => c !== hex) },
+                              })
+                            }
+                          >
+                            <Trash2 size={14} /> Remove
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <input
+                      type="color"
+                      value={newColorHex}
+                      onChange={(e) => setNewColorHex(e.target.value)}
+                      style={{ width: 44, height: 38, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        const cur = state.settings.customThemeColors ?? state.theme.teamColors;
+                        if (!cur.includes(newColorHex)) {
+                          emit('update_settings', {
+                            settings: { customThemeColors: [...cur, newColorHex] },
+                          });
+                        }
+                      }}
+                    >
+                      + Add Color
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-light btn-sm"
+                      style={{ marginLeft: 'auto' }}
+                      onClick={() =>
+                        emit('update_settings', { settings: { customThemeColors: undefined } })
+                      }
+                    >
+                      Reset Defaults
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
               <input
