@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import cors from 'cors';
 import { Server } from 'socket.io';
 import { GameEngine } from './gameEngine.js';
+import { DeckStore } from './deckStore.js';
 import {
   buildExportMasterWorkbookBuffer,
   buildMasterTemplateBuffer,
@@ -13,14 +14,20 @@ import {
   parseWorkbookBuffer,
 } from './deckParser.js';
 import { factCheckQuestions } from './factChecker.js';
-import type { AvatarConfig, ExpressionType, Question, RoomSettings } from '../shared/types.js';
+import type {
+  AvatarConfig,
+  ExpressionType,
+  Question,
+  RoomSettings,
+  ThemeConfig,
+} from '../shared/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '12mb' }));
+app.use(express.json({ limit: '16mb' }));
 
 // Optional IP allowlist when ALLOWED_IPS env var is configured (e.g. "73.12.34.56,127.0.0.1")
 const allowedIps = (process.env.ALLOWED_IPS ?? '')
@@ -52,9 +59,145 @@ const engine = new GameEngine(
   }
 );
 
-// Option A Master Workbook cache: stores all selectable Question Deck tabs from Stella's Master Google Sheet
-let loadedDecks: Record<string, Question[]> = {};
+// Option A Master Workbook persistent cache: stores all selectable Question Deck tabs on disk (data/decks.json)
+const deckStore = new DeckStore();
 const activeDeckNameByRoom: Record<string, string> = {};
+
+export interface SheetSyncResult {
+  synced: boolean;
+  updated: string[];
+  reason?: 'local_only' | 'error';
+  error?: string;
+}
+
+async function uploadImageToDriveViaWebhook(
+  dataUrl: string,
+  filename?: string
+): Promise<{ url: string; hosted: 'drive' | 'local'; error?: string }> {
+  const webhookUrl = (process.env.SHEET_WEBHOOK_URL ?? '').trim();
+  if (!webhookUrl || !dataUrl.startsWith('data:image/')) {
+    return { url: dataUrl, hosted: 'local' };
+  }
+  try {
+    const resp = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        secret: (process.env.SHEET_WEBHOOK_SECRET ?? '').trim(),
+        action: 'upload_image',
+        dataUrl,
+        filename: filename || `trivia-${Date.now()}.png`,
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const data = (await resp.json()) as { ok?: boolean; url?: string; error?: string };
+    if (resp.ok && data.ok && data.url) {
+      return { url: data.url, hosted: 'drive' };
+    }
+    return { url: dataUrl, hosted: 'local', error: data.error ?? `HTTP ${resp.status}` };
+  } catch (err) {
+    return {
+      url: dataUrl,
+      hosted: 'local',
+      error: err instanceof Error ? err.message : 'Drive upload failed',
+    };
+  }
+}
+
+async function syncToGoogleSheet(opts: {
+  themes?: ThemeConfig[];
+  deckName?: string;
+  questions?: Question[];
+}): Promise<SheetSyncResult> {
+  const webhookUrl = (process.env.SHEET_WEBHOOK_URL ?? '').trim();
+  if (!webhookUrl) {
+    return { synced: false, updated: [], reason: 'local_only' };
+  }
+
+  try {
+    // Auto-host any remaining local data:image URLs in Google Drive before writing to Sheets
+    let themesToSend = opts.themes;
+    if (themesToSend && themesToSend.length > 0) {
+      const hostedThemes: ThemeConfig[] = [];
+      for (const t of themesToSend) {
+        let updatedTheme = t;
+        if (t.logoImageUrl?.startsWith('data:image/')) {
+          const up = await uploadImageToDriveViaWebhook(t.logoImageUrl, `logo-${t.id}.png`);
+          if (up.hosted === 'drive') {
+            updatedTheme = { ...updatedTheme, logoImageUrl: up.url };
+            engine.themeStore.saveTheme(updatedTheme);
+          }
+        }
+        if (updatedTheme.backgroundImageUrl?.startsWith('data:image/')) {
+          const up = await uploadImageToDriveViaWebhook(
+            updatedTheme.backgroundImageUrl,
+            `theme-bg-${t.id}.png`
+          );
+          if (up.hosted === 'drive') {
+            updatedTheme = { ...updatedTheme, backgroundImageUrl: up.url };
+            engine.themeStore.saveTheme(updatedTheme);
+          }
+        }
+        hostedThemes.push(updatedTheme);
+      }
+      themesToSend = hostedThemes;
+    }
+
+    let questionsToSend = opts.questions;
+    if (questionsToSend && questionsToSend.length > 0 && opts.deckName) {
+      let anyHosted = false;
+      const hostedQuestions: Question[] = [];
+      for (const q of questionsToSend) {
+        let nextQ = q;
+        if (q.media?.startsWith('data:image/')) {
+          const up = await uploadImageToDriveViaWebhook(q.media, `clue-${q.id}.png`);
+          if (up.hosted === 'drive') {
+            nextQ = { ...nextQ, media: up.url };
+            anyHosted = true;
+          }
+        }
+        if (nextQ.questionBackground?.startsWith('data:image/')) {
+          const up = await uploadImageToDriveViaWebhook(
+            nextQ.questionBackground,
+            `qbg-${q.id}.png`
+          );
+          if (up.hosted === 'drive') {
+            nextQ = { ...nextQ, questionBackground: up.url };
+            anyHosted = true;
+          }
+        }
+        hostedQuestions.push(nextQ);
+      }
+      questionsToSend = hostedQuestions;
+      if (anyHosted) {
+        deckStore.saveDeck(opts.deckName, hostedQuestions);
+      }
+    }
+
+    const resp = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        secret: (process.env.SHEET_WEBHOOK_SECRET ?? '').trim(),
+        ...(themesToSend ? { themes: themesToSend } : {}),
+        ...(opts.deckName && questionsToSend ? { deckName: opts.deckName, questions: questionsToSend } : {}),
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = (await resp.json()) as { ok?: boolean; updated?: string[]; error?: string };
+    if (!resp.ok || !data.ok) {
+      throw new Error(data.error ?? `Webhook returned HTTP ${resp.status}`);
+    }
+    return { synced: true, updated: data.updated ?? [] };
+  } catch (err) {
+    return {
+      synced: false,
+      updated: [],
+      reason: 'error',
+      error: err instanceof Error ? err.message : 'Sheet sync failed',
+    };
+  }
+}
 
 async function syncMasterSheetOnBoot() {
   const masterUrl = (process.env.MASTER_SHEET_URL ?? '').trim();
@@ -65,7 +208,7 @@ async function syncMasterSheetOnBoot() {
       engine.themeStore.importThemes(parsed.themes);
     }
     if (parsed.deckNames.length > 0) {
-      loadedDecks = { ...parsed.decks };
+      deckStore.mergeDecks(parsed.decks);
     }
     console.log(
       `[master-sheet] Auto-loaded ${parsed.themes.length} themes & ${parsed.deckNames.length} decks (${parsed.deckNames.join(', ')})`
@@ -128,10 +271,11 @@ app.get('/api/template.xlsx', (_req, res) => {
 app.get('/api/export-master.xlsx', (req, res) => {
   const roomCode = String(req.query.roomCode ?? '').toUpperCase();
   const room = roomCode ? engine.getRoom(roomCode) : undefined;
-  const activeDeckName = roomCode ? activeDeckNameByRoom[roomCode] : undefined;
+  const activeDeckName =
+    (roomCode ? activeDeckNameByRoom[roomCode] : undefined) || room?.activeDeckName;
   const buf = buildExportMasterWorkbookBuffer(
     engine.themeStore.listThemes(),
-    loadedDecks,
+    deckStore.getAllDecks(),
     activeDeckName,
     room?.questions
   );
@@ -148,10 +292,12 @@ app.get('/api/export-master.xlsx', (req, res) => {
 
 app.get('/api/decks', (req, res) => {
   const roomCode = String(req.query.roomCode ?? '').toUpperCase();
+  const room = roomCode ? engine.getRoom(roomCode) : undefined;
   res.json({
     ok: true,
-    deckNames: Object.keys(loadedDecks),
-    selectedDeckName: roomCode ? activeDeckNameByRoom[roomCode] ?? '' : '',
+    deckNames: deckStore.listDeckNames(),
+    selectedDeckName:
+      (roomCode ? activeDeckNameByRoom[roomCode] : '') || room?.activeDeckName || '',
     webhookConfigured: Boolean((process.env.SHEET_WEBHOOK_URL ?? '').trim()),
   });
 });
@@ -159,12 +305,12 @@ app.get('/api/decks', (req, res) => {
 app.post('/api/decks/select', async (req, res) => {
   const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
   const deckName = String(req.body?.deckName ?? '').trim();
-  const qs = loadedDecks[deckName];
+  const qs = deckStore.getDeck(deckName);
   if (!qs || qs.length === 0) {
     res.status(404).json({ ok: false, error: `Deck "${deckName}" not found.` });
     return;
   }
-  if (roomCode && engine.loadDeck(roomCode, qs)) {
+  if (roomCode && engine.loadDeck(roomCode, qs, undefined, deckName)) {
     activeDeckNameByRoom[roomCode] = deckName;
     broadcastRoom(roomCode);
   }
@@ -172,7 +318,7 @@ app.post('/api/decks/select', async (req, res) => {
   res.json({
     ok: true,
     selectedDeckName: deckName,
-    deckNames: Object.keys(loadedDecks),
+    deckNames: deckStore.listDeckNames(),
     count: qs.length,
     questions: qs,
     factCheck,
@@ -191,10 +337,10 @@ app.post('/api/decks/import-sheet', async (req, res) => {
         ? engine.themeStore.importThemes(parsed.themes)
         : 0;
     if (parsed.deckNames.length > 0) {
-      loadedDecks = { ...loadedDecks, ...parsed.decks };
+      deckStore.mergeDecks(parsed.decks);
     }
     if (roomCode && parsed.questions.length > 0) {
-      engine.loadDeck(roomCode, parsed.questions);
+      engine.loadDeck(roomCode, parsed.questions, undefined, parsed.selectedDeckName);
       if (parsed.selectedDeckName) activeDeckNameByRoom[roomCode] = parsed.selectedDeckName;
     }
     if (roomCode) broadcastRoom(roomCode);
@@ -205,7 +351,7 @@ app.post('/api/decks/import-sheet', async (req, res) => {
     res.json({
       ok: true,
       themesLoaded,
-      deckNames: Object.keys(loadedDecks),
+      deckNames: deckStore.listDeckNames(),
       selectedDeckName: parsed.selectedDeckName,
       count: parsed.questions.length,
       questions: parsed.questions,
@@ -229,10 +375,10 @@ app.post('/api/decks/import-file', async (req, res) => {
         ? engine.themeStore.importThemes(parsed.themes)
         : 0;
     if (parsed.deckNames.length > 0) {
-      loadedDecks = { ...loadedDecks, ...parsed.decks };
+      deckStore.mergeDecks(parsed.decks);
     }
     if (roomCode && parsed.questions.length > 0) {
-      engine.loadDeck(roomCode, parsed.questions);
+      engine.loadDeck(roomCode, parsed.questions, undefined, parsed.selectedDeckName);
       if (parsed.selectedDeckName) activeDeckNameByRoom[roomCode] = parsed.selectedDeckName;
     }
     if (roomCode) broadcastRoom(roomCode);
@@ -243,7 +389,7 @@ app.post('/api/decks/import-file', async (req, res) => {
     res.json({
       ok: true,
       themesLoaded,
-      deckNames: Object.keys(loadedDecks),
+      deckNames: deckStore.listDeckNames(),
       selectedDeckName: parsed.selectedDeckName,
       count: parsed.questions.length,
       questions: parsed.questions,
@@ -264,34 +410,122 @@ app.post('/api/sheets/push', async (req, res) => {
     });
     return;
   }
-  try {
-    const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
-    const room = roomCode ? engine.getRoom(roomCode) : undefined;
-    const deckName =
-      String(req.body?.deckName ?? '').trim() ||
-      (roomCode ? activeDeckNameByRoom[roomCode] : '') ||
-      Object.keys(loadedDecks)[0] ||
-      '';
+  const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+  const room = roomCode ? engine.getRoom(roomCode) : undefined;
+  const deckName =
+    String(req.body?.deckName ?? '').trim() ||
+    (roomCode ? activeDeckNameByRoom[roomCode] : '') ||
+    room?.activeDeckName ||
+    deckStore.listDeckNames()[0] ||
+    '';
 
-    const resp = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        secret: (process.env.SHEET_WEBHOOK_SECRET ?? '').trim(),
-        themes: engine.themeStore.listThemes(),
-        deckName,
-        questions: room?.questions ?? [],
-      }),
-      signal: AbortSignal.timeout(15000),
-    });
-    const data = (await resp.json()) as { ok?: boolean; updated?: string[]; error?: string };
-    if (!resp.ok || !data.ok) {
-      throw new Error(data.error ?? `Webhook returned HTTP ${resp.status}`);
-    }
-    res.json({ ok: true, updated: data.updated ?? [] });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Push failed' });
+  const sync = await syncToGoogleSheet({
+    themes: engine.themeStore.listThemes(),
+    deckName,
+    questions: room?.questions ?? [],
+  });
+  if (!sync.synced) {
+    res.status(500).json({ ok: false, error: sync.error ?? 'Push failed' });
+    return;
   }
+  if (roomCode) broadcastRoom(roomCode);
+  res.json({ ok: true, updated: sync.updated });
+});
+
+app.post('/api/media/upload', async (req, res) => {
+  const dataUrl = String(req.body?.dataUrl ?? '').trim();
+  const filename = String(req.body?.filename ?? '').trim() || undefined;
+  if (!dataUrl.startsWith('data:image/')) {
+    res.status(400).json({ ok: false, error: 'Invalid image data URL.' });
+    return;
+  }
+  const result = await uploadImageToDriveViaWebhook(dataUrl, filename);
+  res.json({ ok: true, ...result });
+});
+
+app.post('/api/themes/save', async (req, res) => {
+  const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+  const theme = req.body?.theme as ThemeConfig | undefined;
+  if (!theme || !theme.name) {
+    res.status(400).json({ ok: false, error: 'Missing theme payload.' });
+    return;
+  }
+  const saved = roomCode
+    ? engine.saveAndApplyTheme(roomCode, theme)
+    : engine.themeStore.saveTheme(theme);
+  if (!saved) {
+    res.status(404).json({ ok: false, error: 'Room not found.' });
+    return;
+  }
+  if (roomCode) broadcastRoom(roomCode);
+  const sync = await syncToGoogleSheet({ themes: engine.themeStore.listThemes() });
+  if (roomCode && sync.synced) broadcastRoom(roomCode);
+  res.json({ ok: true, theme: engine.themeStore.getTheme(saved.id), sync });
+});
+
+app.post('/api/themes/delete', async (req, res) => {
+  const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+  const themeId = String(req.body?.themeId ?? '').trim();
+  const ok = roomCode
+    ? engine.deleteTheme(roomCode, themeId)
+    : engine.themeStore.deleteTheme(themeId);
+  if (!ok) {
+    res.status(400).json({ ok: false, error: 'Could not delete theme.' });
+    return;
+  }
+  if (roomCode) broadcastRoom(roomCode);
+  const sync = await syncToGoogleSheet({ themes: engine.themeStore.listThemes() });
+  res.json({ ok: true, sync });
+});
+
+app.post('/api/themes/reset', async (req, res) => {
+  const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+  const themeId = String(req.body?.themeId ?? '').trim();
+  const ok = roomCode
+    ? engine.resetTheme(roomCode, themeId)
+    : Boolean(engine.themeStore.resetPresetTheme(themeId));
+  if (!ok) {
+    res.status(400).json({ ok: false, error: 'Could not reset preset theme.' });
+    return;
+  }
+  if (roomCode) broadcastRoom(roomCode);
+  const sync = await syncToGoogleSheet({ themes: engine.themeStore.listThemes() });
+  res.json({ ok: true, sync });
+});
+
+app.post('/api/questions/save', async (req, res) => {
+  const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+  const questions = req.body?.questions as Question[] | undefined;
+  if (!roomCode || !Array.isArray(questions) || questions.length === 0) {
+    res.status(400).json({ ok: false, error: 'Room code and at least one question are required.' });
+    return;
+  }
+  const updated = engine.updateQuestions(roomCode, questions);
+  if (!updated) {
+    res.status(404).json({ ok: false, error: 'Room not found.' });
+    return;
+  }
+  const room = engine.getRoom(roomCode);
+  const deckName =
+    String(req.body?.deckName ?? '').trim() ||
+    activeDeckNameByRoom[roomCode] ||
+    room?.activeDeckName ||
+    'Sample Christmas Deck';
+
+  deckStore.saveDeck(deckName, updated);
+  activeDeckNameByRoom[roomCode] = deckName;
+  broadcastRoom(roomCode);
+
+  const sync = await syncToGoogleSheet({ deckName, questions: updated });
+  if (sync.synced) {
+    // Re-read in case any data: URLs were upgraded to Google Drive URLs
+    const hosted = deckStore.getDeck(deckName);
+    if (hosted) {
+      engine.updateQuestions(roomCode, hosted);
+      broadcastRoom(roomCode);
+    }
+  }
+  res.json({ ok: true, deckName, questions: room?.questions ?? updated, sync });
 });
 
 app.post('/api/decks/factcheck', async (req, res) => {
@@ -315,12 +549,13 @@ app.get('/api/themes/export', (_req, res) => {
   res.send(JSON.stringify(engine.themeStore.listThemes(), null, 2));
 });
 
-app.post('/api/themes/import', (req, res) => {
+app.post('/api/themes/import', async (req, res) => {
   const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
   const themes = Array.isArray(req.body?.themes) ? req.body.themes : [];
   const count = engine.themeStore.importThemes(themes);
   if (roomCode) broadcastRoom(roomCode);
-  res.json({ ok: true, count });
+  const sync = await syncToGoogleSheet({ themes: engine.themeStore.listThemes() });
+  res.json({ ok: true, count, sync });
 });
 
 const CURATED_MEDIA: Array<{ title: string; url: string; tags: string; kind: 'photo' | 'gif' }> = [
@@ -418,6 +653,15 @@ io.on('connection', (socket) => {
       cb?: (res: { roomCode: string; hostState: unknown }) => void
     ) => {
       const room = engine.createRoom(socket.id, payload?.themeId);
+      const savedDeckNames = deckStore.listDeckNames();
+      if (savedDeckNames.length > 0) {
+        const firstName = savedDeckNames[0];
+        const savedQs = deckStore.getDeck(firstName);
+        if (savedQs && savedQs.length > 0) {
+          engine.loadDeck(room.roomCode, savedQs, undefined, firstName);
+          activeDeckNameByRoom[room.roomCode] = firstName;
+        }
+      }
       socket.join(`host:${room.roomCode}`);
       const hostState = engine.getHostState(room);
       cb?.({ roomCode: room.roomCode, hostState });

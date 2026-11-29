@@ -6,6 +6,7 @@ import {
   Clock,
   ExternalLink,
   Eye,
+  FileEdit,
   FileSpreadsheet,
   Lock,
   MessageSquare,
@@ -22,6 +23,7 @@ import { createGameSocket } from '../lib/socket.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
 import { ThemeStudio } from '../components/ThemeStudio.js';
+import { QuestionEditorModal } from '../components/QuestionEditorModal.js';
 import { DeckImporter } from '../components/DeckImporter.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../../shared/themes.js';
 import { SOUNDBOARD_ITEMS, type HostRoomState } from '../../shared/types.js';
@@ -43,11 +45,10 @@ export const HostPage: React.FC = () => {
     delta: number;
   } | null>(null);
 
-  // Host Chat, Color Modal, Theme Studio Modal, Deck Importer & PIN Gate
+  // Host Chat, Theme Studio Modal, Question Editor Modal, Deck Importer & PIN Gate
   const [chatText, setChatText] = useState('');
-  const [colorModalOpen, setColorModalOpen] = useState(false);
-  const [newColorHex, setNewColorHex] = useState('#2563eb');
   const [studioOpen, setStudioOpen] = useState(false);
+  const [questionEditorOpen, setQuestionEditorOpen] = useState(false);
   const [importerOpen, setImporterOpen] = useState(false);
   const [hostUnlocked, setHostUnlocked] = useState(() => {
     if (typeof window === 'undefined') return true;
@@ -276,9 +277,15 @@ export const HostPage: React.FC = () => {
         {/* Lobby Setup Controls */}
         {state.phase === 'lobby' && (
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <h2 style={{ margin: 0 }}>Show Setup</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <h2 style={{ margin: 0 }}>Show Setup</h2>
+              <span className="badge" style={{ background: '#ede6da', color: '#1c2420' }}>
+                Deck: {state.activeDeckName} ({state.totalQuestions} Qs)
+              </span>
+            </div>
+
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {Object.values(STARTER_THEMES).map((t) => (
+              {state.savedThemes.map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -289,7 +296,7 @@ export const HostPage: React.FC = () => {
                     })
                   }
                 >
-                  {t.logoEmoji} {t.name}
+                  {t.isCustom ? '⭐' : t.logoEmoji} {t.name}
                 </button>
               ))}
             </div>
@@ -299,7 +306,7 @@ export const HostPage: React.FC = () => {
                 Theme Team Colors (Unique per team):
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                {(state.settings.customThemeColors ?? state.theme.teamColors).map((hex) => (
+                {state.theme.teamColors.map((hex) => (
                   <span
                     key={hex}
                     title={hex}
@@ -316,116 +323,12 @@ export const HostPage: React.FC = () => {
                 <button
                   type="button"
                   className="btn btn-light btn-sm"
-                  onClick={() => setColorModalOpen(true)}
+                  onClick={() => setStudioOpen(true)}
                 >
-                  Edit Colors
+                  Edit in Theme Studio
                 </button>
               </div>
             </div>
-
-            {colorModalOpen && (
-              <div
-                style={{
-                  position: 'fixed',
-                  inset: 0,
-                  background: 'rgba(0,0,0,0.6)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  zIndex: 60,
-                  padding: 16,
-                }}
-              >
-                <div className="card" style={{ maxWidth: 420, width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ margin: 0 }}>Edit Theme Team Colors</h3>
-                    <button
-                      type="button"
-                      className="btn btn-light btn-sm"
-                      onClick={() => setColorModalOpen(false)}
-                    >
-                      Done
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {(state.settings.customThemeColors ?? state.theme.teamColors).map((hex) => {
-                      const cur = state.settings.customThemeColors ?? state.theme.teamColors;
-                      return (
-                        <div
-                          key={hex}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 10,
-                            background: '#f7f1e7',
-                            padding: '8px 12px',
-                            borderRadius: 10,
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: 24,
-                              height: 24,
-                              borderRadius: '50%',
-                              background: hex,
-                              border: '2px solid #18181b',
-                              flexShrink: 0,
-                            }}
-                          />
-                          <span style={{ flex: 1, fontWeight: 700, fontFamily: 'monospace' }}>{hex}</span>
-                          <button
-                            type="button"
-                            className="btn btn-light btn-sm"
-                            disabled={cur.length <= 2}
-                            onClick={() =>
-                              emit('update_settings', {
-                                settings: { customThemeColors: cur.filter((c) => c !== hex) },
-                              })
-                            }
-                          >
-                            <Trash2 size={14} /> Remove
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <input
-                      type="color"
-                      value={newColorHex}
-                      onChange={(e) => setNewColorHex(e.target.value)}
-                      style={{ width: 44, height: 38, border: 'none', background: 'transparent', cursor: 'pointer' }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => {
-                        const cur = state.settings.customThemeColors ?? state.theme.teamColors;
-                        if (!cur.includes(newColorHex)) {
-                          emit('update_settings', {
-                            settings: { customThemeColors: [...cur, newColorHex] },
-                          });
-                        }
-                      }}
-                    >
-                      + Add Color
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-light btn-sm"
-                      style={{ marginLeft: 'auto' }}
-                      onClick={() =>
-                        emit('update_settings', { settings: { customThemeColors: undefined } })
-                      }
-                    >
-                      Reset Defaults
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
               <input
@@ -447,7 +350,14 @@ export const HostPage: React.FC = () => {
                   className="btn btn-secondary"
                   onClick={() => setStudioOpen(true)}
                 >
-                  🎨 Theme &amp; Media Studio
+                  🎨 Theme Studio
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setQuestionEditorOpen(true)}
+                >
+                  <FileEdit size={16} /> Edit Questions ({state.totalQuestions})
                 </button>
                 <button
                   type="button"
@@ -484,16 +394,18 @@ export const HostPage: React.FC = () => {
           roomCode={state.roomCode}
           activeTheme={state.theme}
           savedThemes={state.savedThemes}
-          allQuestions={state.allQuestions}
           onSelectTheme={(themeId) =>
             emit('update_settings', { settings: { themeId, customThemeColors: undefined } })
           }
-          onSaveTheme={(theme) => emit('save_theme', { theme })}
-          onDeleteTheme={(themeId) => emit('delete_theme', { themeId })}
-          onResetTheme={(themeId) => emit('reset_theme', { themeId })}
-          onSetQuestionBackground={(questionId, background) =>
-            emit('set_question_background', { questionId, background })
-          }
+        />
+
+        <QuestionEditorModal
+          open={questionEditorOpen}
+          onClose={() => setQuestionEditorOpen(false)}
+          roomCode={state.roomCode}
+          activeDeckName={state.activeDeckName}
+          activeTheme={state.theme}
+          questions={state.allQuestions}
         />
 
         {/* WAGER PHASE HOST CONTROLS */}

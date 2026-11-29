@@ -202,7 +202,8 @@ export interface HostRoomState extends PublicRoomState {
   hostSubmissions: AnswerSubmission[];
   wagers: Record<string, number>;
   savedThemes: ThemeConfig[];
-  allQuestions: Array<{ id: string; round: number; question: string; questionBackground?: string }>;
+  allQuestions: Question[];
+  activeDeckName: string;
 }
 
 export const ANIMALS: Array<{ id: AnimalType; label: string; themeOnly?: string }> = [

@@ -1,5 +1,5 @@
 /**
- * Stella's Family Trivia Show — Google Sheets Write-Back Webhook
+ * Stella's Family Trivia Show — Google Sheets Write-Back & Drive Image Hosting Webhook
  *
  * One-time setup (2 minutes, zero GCP/OAuth required):
  * 1. Open "Stella's Family Trivia Show" in Google Sheets.
@@ -10,9 +10,11 @@
  *    - Execute as: Me
  *    - Who has access: Anyone
  * 6. Copy the Web app URL and set SHEET_WEBHOOK_URL in .env (or Render.com).
+ *    (On first deploy, approve Drive + Sheets permissions so uploaded images can be saved to Drive.)
  */
 
 const SHARED_SECRET = 'change-me-to-match-env';
+const DRIVE_IMAGES_FOLDER_NAME = 'Family Trivia Images';
 
 function doPost(e) {
   try {
@@ -21,10 +23,16 @@ function doPost(e) {
       return jsonOut({ ok: false, error: 'Unauthorized: invalid webhook secret.' });
     }
 
+    // Action A: Upload a local image (data URL or base64) into Google Drive and return a clean URL
+    if (payload.action === 'upload_image') {
+      const result = saveImageToDrive(payload.dataUrl, payload.filename);
+      return jsonOut({ ok: true, url: result.url, fileId: result.fileId });
+    }
+
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const updated = [];
 
-    // 1. Update Themes tab (1 row per theme)
+    // 1. Update Themes tab (1 row per theme, all 14 columns)
     if (Array.isArray(payload.themes) && payload.themes.length > 0) {
       const headers = [
         'theme_id',
@@ -68,31 +76,101 @@ function doPost(e) {
       updated.push(`Themes (${payload.themes.length})`);
     }
 
-    // 2. Update question_background cells on the active Question Deck tab
+    // 2. Update full Question Deck tab (all 16 columns — supports Edit, Add, Delete, Reorder)
     if (payload.deckName && Array.isArray(payload.questions) && payload.questions.length > 0) {
-      const qSheet = ss.getSheetByName(payload.deckName);
-      if (qSheet) {
-        const values = qSheet.getDataRange().getValues();
-        if (values.length > 1) {
-          const headerRow = values[0].map((h) => String(h).trim().toLowerCase().replace(/\s+/g, '_'));
-          const bgCol = headerRow.indexOf('question_background');
-          if (bgCol >= 0) {
-            payload.questions.forEach((q, idx) => {
-              const rowNum = idx + 2; // 1-indexed, skipping header
-              if (rowNum <= values.length) {
-                qSheet.getRange(rowNum, bgCol + 1).setValue(q.questionBackground || '');
-              }
-            });
-            updated.push(`${payload.deckName} backgrounds`);
-          }
-        }
-      }
+      const qHeaders = [
+        'round',
+        'type',
+        'question',
+        'media',
+        'option_a',
+        'option_b',
+        'option_c',
+        'option_d',
+        'correct_answer',
+        'answer_explanation',
+        'timer_sec',
+        'double_points',
+        'final_wager',
+        'question_background',
+        'host_note',
+        'family_insider',
+      ];
+      let qSheet = ss.getSheetByName(payload.deckName);
+      if (!qSheet) qSheet = ss.insertSheet(payload.deckName);
+      qSheet.clearContents();
+
+      const qRows = [qHeaders].concat(
+        payload.questions.map((q, idx) => {
+          const opts = Array.isArray(q.options) ? q.options : [];
+          return [
+            q.round || idx + 1,
+            q.type || 'multiple_choice',
+            q.question || '',
+            q.media || '',
+            q.type === 'multiple_choice' || q.type === 'picture_emoji' ? opts[0] || '' : '',
+            q.type === 'multiple_choice' || q.type === 'picture_emoji' ? opts[1] || '' : '',
+            q.type === 'multiple_choice' || q.type === 'picture_emoji' ? opts[2] || '' : '',
+            q.type === 'multiple_choice' || q.type === 'picture_emoji' ? opts[3] || '' : '',
+            q.correctAnswer || '',
+            q.answerExplanation || '',
+            q.timerSec || 25,
+            q.doublePoints ? 'TRUE' : 'FALSE',
+            q.finalWager ? 'TRUE' : 'FALSE',
+            q.questionBackground || '',
+            q.hostNote || '',
+            q.familyInsider ? 'TRUE' : 'FALSE',
+          ];
+        })
+      );
+      qSheet.getRange(1, 1, qRows.length, qHeaders.length).setValues(qRows);
+      updated.push(`${payload.deckName} (${payload.questions.length} Qs)`);
     }
 
     return jsonOut({ ok: true, updated });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   }
+}
+
+function saveImageToDrive(dataUrl, filename) {
+  const raw = String(dataUrl || '');
+  const match = raw.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) {
+    throw new Error('Invalid image data URL.');
+  }
+  const mimeType = match[1];
+  const base64Data = match[2];
+  const ext = (mimeType.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'png';
+  const safeName =
+    String(filename || `trivia-img-${Date.now()}.${ext}`)
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .slice(0, 80);
+
+  const bytes = Utilities.base64Decode(base64Data);
+  const blob = Utilities.newBlob(bytes, mimeType, safeName);
+
+  const folder = getOrCreateImagesFolder();
+  const file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  const fileId = file.getId();
+  return {
+    fileId: fileId,
+    url: `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`,
+  };
+}
+
+function getOrCreateImagesFolder() {
+  const ssFile = DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId());
+  const parents = ssFile.getParents();
+  const parentFolder = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+
+  const existing = parentFolder.getFoldersByName(DRIVE_IMAGES_FOLDER_NAME);
+  if (existing.hasNext()) {
+    return existing.next();
+  }
+  return parentFolder.createFolder(DRIVE_IMAGES_FOLDER_NAME);
 }
 
 function jsonOut(obj) {

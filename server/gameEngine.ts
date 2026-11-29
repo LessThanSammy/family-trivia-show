@@ -23,6 +23,7 @@ export interface InternalRoom {
   hostSocketId: string | null;
   phase: GamePhase;
   settings: RoomSettings;
+  activeDeckName: string;
   questions: Question[];
   currentQuestionIndex: number;
   teams: Map<string, Team>;
@@ -88,6 +89,7 @@ export class GameEngine {
         enableStreaks: true,
         chatEnabled: true,
       },
+      activeDeckName: 'Sample Christmas Deck',
       questions: SAMPLE_CHRISTMAS_DECK.map((q) => ({ ...q })),
       currentQuestionIndex: -1,
       teams: new Map(),
@@ -163,10 +165,58 @@ export class GameEngine {
     return true;
   }
 
-  loadDeck(roomCode: string, questions: Question[], settings?: Partial<RoomSettings>): boolean {
+  updateQuestions(roomCode: string, questions: Question[]): Question[] | undefined {
+    const room = this.getRoom(roomCode);
+    if (!room || !Array.isArray(questions) || questions.length === 0) return undefined;
+    room.questions = questions.map((q, idx) => ({
+      id: (q.id && String(q.id).trim()) || `q${idx + 1}`,
+      round: Number.isFinite(Number(q.round)) && Number(q.round) > 0 ? Math.round(Number(q.round)) : idx + 1,
+      type: q.type || 'multiple_choice',
+      question: String(q.question ?? '').trim() || 'Untitled Question',
+      media: q.media ? String(q.media).trim() || undefined : undefined,
+      options:
+        q.type === 'true_false'
+          ? ['True', 'False']
+          : q.type === 'short_answer'
+          ? undefined
+          : Array.isArray(q.options)
+          ? q.options.map((o) => String(o ?? '').trim()).filter(Boolean)
+          : undefined,
+      correctAnswer: String(q.correctAnswer ?? '').trim(),
+      answerExplanation: String(q.answerExplanation ?? '').trim(),
+      timerSec:
+        Number.isFinite(Number(q.timerSec)) && Number(q.timerSec) >= 5
+          ? Math.round(Number(q.timerSec))
+          : 25,
+      doublePoints: Boolean(q.doublePoints),
+      finalWager: Boolean(q.finalWager),
+      questionBackground: q.questionBackground
+        ? String(q.questionBackground).trim() || undefined
+        : undefined,
+      hostNote: q.hostNote ? String(q.hostNote).trim() || undefined : undefined,
+      familyInsider: Boolean(q.familyInsider),
+    }));
+    if (room.currentQuestionIndex >= room.questions.length) {
+      room.currentQuestionIndex = room.questions.length - 1;
+    }
+    return room.questions;
+  }
+
+  loadDeck(
+    roomCode: string,
+    questions: Question[],
+    settings?: Partial<RoomSettings>,
+    deckName?: string
+  ): boolean {
     const room = this.getRoom(roomCode);
     if (!room || questions.length === 0) return false;
-    room.questions = questions.map((q) => ({ ...q }));
+    room.questions = questions.map((q) => ({
+      ...q,
+      options: q.options ? [...q.options] : undefined,
+    }));
+    if (deckName && deckName.trim()) {
+      room.activeDeckName = deckName.trim();
+    }
     room.currentQuestionIndex = -1;
     room.phase = 'lobby';
     room.submissions.clear();
@@ -830,11 +880,10 @@ export class GameEngine {
       wagers: Object.fromEntries(room.wagers.entries()),
       savedThemes: this.themeStore.listThemes(),
       allQuestions: room.questions.map((q) => ({
-        id: q.id,
-        round: q.round,
-        question: q.question,
-        questionBackground: q.questionBackground,
+        ...q,
+        options: q.options ? [...q.options] : undefined,
       })),
+      activeDeckName: room.activeDeckName,
     };
   }
 }

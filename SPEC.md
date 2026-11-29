@@ -131,7 +131,7 @@ Built as a layered vector (SVG) character creator right in the Team Join flow. *
 
 ### D. Theme-Specific Team Colors (Customizable + Unique Lock + Auto-Overflow)
 
-- **Safe Editing via Modal**: The Host Lobby displays a read-only preview strip of the active theme's colors plus a **🎨 Edit Colors** button that opens a dedicated modal with explicit **🗑️ Remove** buttons (no accidental click-to-delete), a color picker + **+ Add Color**, and **Reset Defaults**.
+- **Edited in Theme Studio**: The Host Lobby displays a read-only preview strip of the active theme's team colors. Editing `team_colors` (add, remove with explicit **🗑️ Remove** buttons, reset) lives directly inside **🎨 Theme Studio** alongside every other `Themes`-tab column, and syncs back to Google Sheets on save.
 - **Uniqueness Lock**: Just like animals, once a team claims a color, no other team in the room can pick that same color.
 - **Smart Overflow Generation**: If more teams join than there are colors in the theme palette, the app automatically generates harmonious overflow colors that match the theme vibe and avoid already-claimed colors.
 
@@ -154,42 +154,62 @@ A dedicated **Live Team Mascots** strip stays visible on the TV — tapping any 
 
 ---
 
-## 5. Custom Theme & Media Studio (3-Tab Workspace)
+## 5. Theme Studio & Question Editor Modals (Clean Separation)
 
-Clicking **🎨 Theme & Media Studio** on the Host screen opens a spacious **3-Tab Modal Workspace** with a **Live 16:9 TV Mini-Preview** at the top so Stella sees every change immediately:
+To keep Stella's workflow crystal clear and aligned 1:1 with the Master Google Sheet, **Theme editing** and **Question editing** live in two dedicated, matching modals launched from the Host Lobby — both sharing the same **16:9 Media Picker Modal** and automatically persisting + syncing changes back to Google Sheets on save.
 
 ```mermaid
 flowchart TB
-    Btn["Host Lobby: 🎨 Theme & Media Studio"] --> Studio["3-Tab Studio Modal + Live 16:9 TV Preview"]
-    Studio --> T1["Tab 1: Themes & Style"]
-    Studio --> T2["Tab 2: Logo & Contest Background"]
-    Studio --> T3["Tab 3: Per-Question Backgrounds"]
-    T2 --> Picker["Shared Media Picker Modal (16:9 Previews + Upload/Search)"]
-    T3 --> Picker
+    Host["Host Lobby"] --> ThemeBtn["🎨 Theme Studio (Themes Tab Only)"]
+    Host --> QBtn["📝 Question Editor (Active Deck Tab)"]
+    ThemeBtn --> TS["2-Tab Theme Studio + Live 16:9 Theme Preview"]
+    TS --> T1["Tab 1: Themes & Style (All Themes-Tab Fields)"]
+    TS --> T2["Tab 2: Show Logo & Contest Background"]
+    QBtn --> QE["Question Editor Modal + Live 16:9 TV Question Preview"]
+    QE --> QCRUD["Add, Edit, Delete & Reorder Questions"]
+    QE --> QMeta["Question Text, Type, Options, Answer, Explanation, Flags & Host Note"]
+    QE --> QMedia["Clue Media (Photo/GIF/Emoji) & Per-Question Background"]
+    T2 --> Picker["Shared Media Picker Modal (16:9 Previews + Search / Upload / URL)"]
+    QMedia --> Picker
+    TS -->|"Auto-Sync on Save → Themes Tab"| Sheet["Master Google Sheet"]
+    QE -->|"Auto-Sync on Save → Active Deck Tab"| Sheet
+    Picker -.->|"Local Upload → Apps Script"| Drive["Google Drive Images Folder"]
 ```
 
-### A. Tab 1 — Themes & Style (Clear Create / Edit / Duplicate / Delete)
-- **Theme Library**: Clearly separates **Built-in Presets** (`🎄 Christmas`, `🦃 Thanksgiving`, `🎂 Birthday Bash`, `🎙️ Classic Game Show`) from **My Custom Themes** (`⭐`).
-- **Explicit Theme Actions**:
-  - **💾 Save Changes**: Updates the currently selected theme **in place** (never silently creates duplicates).
-  - **📄 Save as New Theme**: Prompts for a new name (e.g., *"Christmas 2026"*) and saves a separate copy.
-  - **➕ New Custom Theme**: Starts a fresh blank custom theme.
-  - **🗑️ Delete Theme** *(custom themes only)*: Protected by an **"Are you sure?"** confirmation; built-in presets show **↺ Reset Preset** instead.
-  - **⬇️ Export JSON / ⬆️ Import JSON**: One-click download/upload of `family-trivia-themes.json` to back up or restore Stella's entire Theme Library in Google Drive.
-- **Style Controls**: Theme Name, Show Title & Subtitle, Display Font (`Fredoka`, `Plus Jakarta Sans`, `Georgia`, Bold Game Show), Primary Background / Accent / Highlight colors, Animated Overlay (`❄️ Snow`, `🍂 Leaves`, `🎉 Confetti`, `🎙️ Studio Glow`), and the **🎨 Edit Colors Modal**.
+### A. Theme Studio Modal (`Themes` Tab Only — Zero Question Controls)
+Clicking **🎨 Theme Studio** opens a focused **2-Tab Modal Workspace** with a **Live 16:9 TV Theme Preview** at the top. Every control maps strictly to a column on the **`Themes` tab** of the Master Google Sheet:
+- **Tab 1 — Themes & Style**:
+  - **Theme Library**: Clearly separates **Built-in Presets** (`🎄 Christmas`, `🦃 Thanksgiving`, `🎂 Birthday Bash`, `🎙️ Classic Game Show`) from **My Custom Themes** (`⭐`).
+  - **Explicit Theme Actions**: **💾 Save Changes** (updates in place + auto-syncs `Themes` tab), **📄 Save as New Theme**, **➕ New Custom Theme**, **🗑️ Delete Theme** *(custom only, with "Are you sure?" guard)* / **↺ Reset Preset**, and **⬇️ Export JSON / ⬆️ Import JSON**.
+  - **All `Themes`-Tab Style Controls**: Theme Name (`theme_name`), Show Title (`show_title`), Subtitle (`subtitle`), Display Font (`font_display`), Primary Background (`bg_primary`), Surface Panel Color (`bg_surface`), Accent (`accent`), Highlight (`accent_secondary`), Animated Overlay (`background_style`: `❄️ Snow`, `🍂 Leaves`, `🎉 Confetti`, `🎙️ Studio Glow`), and **Team Colors (`team_colors`)** editor (add color, explicit remove button, reset defaults).
+- **Tab 2 — Show Logo & Contest-Wide Background**:
+  - **Show Logo Slot** (`logo_emoji` / `logo_image_url`): Square preview with Emoji input, **🖼️ Choose Image / GIF...**, and **Reset to Emoji**.
+  - **Contest-Wide Background Slot** (`contest_background_url`): 16:9 preview of the default TV background (Lobby, Scoreboard, and fallback for questions without a custom background) with **🖼️ Choose Photo / GIF...** and **Use Solid Color**.
+- *No per-question controls appear anywhere in Theme Studio.*
 
-### B. Tab 2 — Show Logo & Contest-Wide Background (Slot-First)
-- **Show Logo Slot**: Square preview of the current logo (Emoji or uploaded/searched image) with **🖼️ Choose Image / GIF...** and **Reset to Emoji**.
-- **Contest-Wide Background Slot**: 16:9 preview of the default TV background (used for Lobby, Scoreboard, and any question without a custom override) with **🖼️ Choose Photo / GIF...** and **Use Solid Color**.
+### B. Question Editor Modal (Active Question Deck Tab — Full CRUD, Metadata & Images)
+Clicking **📝 Edit Questions** on the Host screen opens a matching modal workspace designed for Stella to create, edit, reorder, and polish questions in the currently loaded Question Deck:
+- **Live 16:9 TV Question Mini-Preview**: At the top of the modal, shows exactly how the selected question will look on the TV (active theme + per-question background override, question text, clue photo/GIF/emoji, answer tiles, timer pill, and Double Points / Final Wager badges).
+- **Question Navigator & Full CRUD**:
+  - Sidebar/list of `Q1`–`QN` with badges for custom background, clue media, Double Points, Final Wager, or Family Insider.
+  - **➕ Add Question**: Appends a new blank question to the deck and opens it for editing.
+  - **⬆️ / ⬇️ Reorder**: Move questions up or down in the deck (automatically updates order on save & sync).
+  - **🗑️ Delete Question**: Protected by an inline **"Are you sure?"** confirmation bar.
+- **Editable Metadata (Maps 1:1 to Question Deck Tab Columns)**:
+  - **Core Content**: Question text (`question`), Question Type (`type`: Multiple Choice, True/False, Short Answer, Picture/GIF/Emoji), Round number (`round`), and Answer Options (`option_a`–`option_d`).
+  - **Answer & Host Info**: Correct Answer (`correct_answer`), Answer Explanation (`answer_explanation`), Private Host Note (`host_note`), and `family_insider` toggle (skip AI fact-check).
+  - **Gameplay Controls**: Timer (`timer_sec`), Double Points (`double_points`), and Final Wager (`final_wager`).
+  - **Question Images & Media (Slot-First)**:
+    - **Question Clue Media (`media`)**: Emoji text input OR **🖼️ Choose Photo / GIF...** via the Shared Media Picker (with live preview + Clear button).
+    - **Per-Question TV Background (`question_background`)**: 16:9 preview (or *"Inherits Contest Background"*) with **🖼️ Choose Background...** via the Shared Media Picker + **Reset to Default**.
+- **Auto-Save & Sync**: Clicking **💾 Save Changes** (and Delete/Reorder actions) updates the live room immediately, persists the deck locally on the server (`data/decks.json`), and automatically syncs the full updated Question Deck tab back to the Master Google Sheet (showing an inline sync status badge, with graceful local fallback if the webhook isn't configured).
 
-### C. Tab 3 — Per-Question Backgrounds (Supports Every Question)
-- Displays a clean list of **every question in the loaded deck** (`Q1`–`QN`), showing a 16:9 thumbnail preview (or *"Default"* when inheriting the Contest Background), with **🖼️ Choose Background...** / **Change...** and **Reset** buttons.
-
-### D. Shared Media Picker Modal
-- Opens for any slot (Logo, Contest Background, or any Question Background) with a clear header (e.g., *"Choose Background for Question 3"*).
-- **Question Number Dropdown** *(when choosing a Per-Question Background)*: Pre-selected to the clicked question, letting Stella switch which question (`Q1`–`QN`) receives the photo/GIF right inside the picker.
+### C. Shared Media Picker Modal & Google Drive Image Hosting
+Used by both **Theme Studio** (Show Logo, Contest Background) and **Question Editor** (Question Clue Media, Per-Question Background):
+- Clear context header (e.g., *"Choose Clue Image for Question 3"* or *"Choose Contest-Wide Background"*).
 - **Two Clean Tabs**: **🔍 Search Photos & GIFs** (search bar + quick holiday chips + Wikimedia Commons & curated gallery) and **📤 Upload from Computer / Paste URL**.
 - **Unsquished 16:9 Cards**: Every image uses `aspect-ratio: 16 / 9; object-fit: cover` with a single unmistakable **Apply** button at the bottom.
+- **Google Drive Upload via Apps Script**: When Stella uploads a local image from her computer and the Google Sheet webhook is configured, the server sends the image to [`google-apps-script/Code.gs`](file:///home/antigravity/LessThanSammy/family-trivia-show/google-apps-script/Code.gs), which saves it into a `Family Trivia Images` folder in Google Drive (shared view-only by link) and returns a clean `https://drive.google.com/thumbnail?id=...&sz=w1600` URL to store in the Sheet cell (avoiding Google Sheets' 50,000-character cell limit). When offline / without a webhook, local uploads still work immediately as local data URLs.
 
 ---
 
@@ -198,11 +218,11 @@ flowchart TB
 Stella maintains **ONE Master Google Sheet** in Google Drive (e.g., **`Stella's Family Trivia Show`**) shared as *"Anyone with the link can view"*. She can paste its URL once in the Host screen — or Dad can set `MASTER_SHEET_URL` as an environment variable on Render.com so the app auto-loads all of Stella's themes and question decks on startup! (Standalone single-tab Question sheets or `.xlsx`/`.csv` uploads also work seamlessly.)
 
 ### A. Durable Configuration Saving (Two-Way Google Sheets Sync)
-- **Local MacBook dev**: Custom themes automatically persist to `data/themes.json` on disk.
+- **Local MacBook dev**: Custom themes automatically persist to `data/themes.json` and edited question decks persist to `data/decks.json` on disk.
+- **Auto-Sync on Save (`☁️ Auto-Synced to Google Sheet`)**: Deploy the included [`google-apps-script/Code.gs`](file:///home/antigravity/LessThanSammy/family-trivia-show/google-apps-script/Code.gs) web app inside Stella's Google Sheet and set `SHEET_WEBHOOK_URL` + `SHEET_WEBHOOK_SECRET` in `.env` (or Render.com). Saving in **Theme Studio** auto-syncs the `Themes` tab; saving, adding, deleting, or reordering in the **Question Editor** auto-syncs the full active Question Deck tab (all 16 columns) and uploads any local `data:` images to Google Drive first so clean URLs are written to the Sheet. A manual **☁️ Push to Google Sheet** button remains available in the Sheet Loader too.
 - **Safe Pull (No Silent Overwrite)**: Clicking **⬇️ Pull from Sheet** reads Question Deck tabs without overwriting your local Theme Studio edits unless you explicitly check *"Also overwrite my local Theme Studio settings from the Sheet's `Themes` tab"*.
-- **1-Click Live Write-Back (`☁️ Push to Google Sheet`)**: Deploy the included [`google-apps-script/Code.gs`](file:///home/antigravity/family-trivia-show/google-apps-script/Code.gs) web app inside Stella's Google Sheet and set `SHEET_WEBHOOK_URL` + `SHEET_WEBHOOK_SECRET` in `.env` (or Render.com) — clicking **☁️ Push to Google Sheet** writes your updated `Themes` tab and per-question `question_background` cells directly back into Stella's live Google Sheet!
-- **Instant Backup (`📥 Export Updated .xlsx`)**: Anytime (with or without the webhook), download `Stellas-Family-Trivia-Updated.xlsx` containing all current Themes and edited Question Deck backgrounds, plus **Export / Import `family-trivia-themes.json`** in the Theme Studio.
-- **Master Google Sheet (`Themes` Tab + Many Question Deck Tabs)**: Stella maintains all her themes once on the `Themes` tab, and adds as many Question Deck tabs as she wants (e.g., `Christmas 2026`, `Thanksgiving 2026`, `Family Classics`). Every non-`Themes` tab automatically appears in the Host screen's **Question Deck Dropdown**, and only `question_background` and `media` travel with the questions.
+- **Instant Backup (`📥 Export Updated .xlsx`)**: Anytime (with or without the webhook), download `Stellas-Family-Trivia-Updated.xlsx` containing all current Themes and edited Question Decks, plus **Export / Import `family-trivia-themes.json`** in the Theme Studio.
+- **Master Google Sheet (`Themes` Tab + Many Question Deck Tabs)**: Stella maintains all her themes once on the `Themes` tab, and adds as many Question Deck tabs as she wants (e.g., `Christmas 2026`, `Thanksgiving 2026`, `Family Classics`). Every non-`Themes` tab automatically appears in the Host screen's **Question Deck Dropdown**, and all question metadata (including `question_background` and `media`) travels with its Question Deck tab.
 
 ### B. Master Google Sheet Structure (`1 Themes Tab + N Question Deck Tabs`)
 
