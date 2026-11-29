@@ -1,0 +1,278 @@
+# `family-trivia-show` — Design Specification (v4)
+
+> **Project / Repo Name**: `family-trivia-show`  
+> **Product Manager & Host**: Stella  
+> **Engineering Lead**: Dad  
+> **Goal**: A multi-device, themeable, teams-focused family trivia game show driven by a Master Google Sheet (with 1 `Themes` tab + many selectable Question Deck tabs), with a dedicated TV display, private Host controller, phone buzzers, custom animal avatars, post-answer chat, AI fact-checking, and a built-in local simulator.
+
+---
+
+## 1. System Architecture (3-Screen Real-Time Sync)
+
+```mermaid
+flowchart LR
+    Sheet["Master Google Sheet (Themes Tab + Many Question Tabs)"] -->|"Import + Deck Picker + AI Fact-Check"| Server["Game Server (Authoritative Timer & State)"]
+    Host["Host Controller (Stella's Laptop/Tablet)"] <-->|"WebSocket (PIN Protected)"| Server
+    Server -->|"WebSocket (No Answers Until Reveal)"| TV["TV Display (Cast to Living Room TV + Audio)"]
+    Server <-->|"WebSocket (Room Code + Team)"| Phones["Team Phones (Join via QR / Code)"]
+    Sim["Local Simulator (/sim)"] -.->|"Side-by-Side TV + Host + Bot/Test Phones"| Server
+```
+
+- **Server-authoritative clock**: The server tracks exact question start timestamps and submission times so speed bonuses are fair across all phones.
+- **Zero-spoiler guarantee**: Correct answers, explanations, and host notes are *only* sent to the authenticated Host socket — never to the TV or Player clients until Reveal.
+
+---
+
+## 2. Core Experience by Screen
+
+### A. TV / Big Screen Display (`/tv/:roomCode`)
+Safe to cast to the living room TV (Chromecast, AirPlay, HDMI):
+- **Lobby**: Show title, custom theme visuals/animations, giant **QR Code** + **4-letter Room Code**, and teams popping in with their **customizable Animal Avatars** (showing live expressions and accessories).
+- **Live Question**: Question text, optional **per-question unique background** (falls back to overall contest background), optional **photo, GIF, or emoji clue**, countdown timer bar, and a **live speed feed** showing who has submitted and how fast (e.g., `🦊 Team North Pole — 2.4s`, `🐻 Team Gravy — 3.1s`).
+- **All-Answered Moment**: As soon as the final team submits, the timer freezes automatically with an animated **"All Answers In!"** celebration + chime (with optional auto-reveal toggle).
+- **Answer Reveal & Explanation**: Immediately after all answers are in (or when the Host triggers Reveal), displays the **correct answer** alongside its **Answer Explanation / Background Info** (history, fun context, or short overview), awards base + speed + automatic streak + double-points bonuses, and plays player/host celebration animations (like confetti).
+- **Scoreboard Cadence**: Automatically displays the full animated **TV Scoreboard every 3 rounds** (or anytime the Host clicks "Show Scoreboard").
+- **Suspense Hold → Final Podium**: After the last question's reveal, displays a suspenseful **"Drumroll Please — Finalizing Results..."** screen while Stella completes her **Host Final Review**, then unveils the **Final Podium** when she clicks **Publish Final Podium!**.
+- **Audio Output**: All game-show sound effects and Stella's **Host Soundboard** triggers play directly through the TV speakers.
+
+### B. Host Controller (`/host`)
+Protected by a **Host PIN** (so players can't peek):
+- **Game Controls**: Start, Next Question, **Pause Timer**, **+15s Add Time**, Reveal Answer, Show Scoreboard, Skip, **Lock Room**, and **Auto-Reveal when all answers are in** toggle.
+- **Deck & Theme Switching**: Pick any Question Deck tab loaded from the Master Google Sheet and pair it with any Theme from the `Themes` tab.
+- **Live Intel**: Sees the correct answer, explanation/host notes, and every team's live submission status + answer text + response time.
+- **Short-Answer Grading**: Quick **Correct / Partial / Wrong** buttons for each team's typed response before finalizing scores.
+- **Scoring & Game-Show Twists**:
+  - **Speed Bonus & Win Streaks**: Calculated **automatically** into team scores (see Section 3 for exact editable formula).
+  - **Host-Triggered Twists**: Enable/trigger **Double Points**, **Final Wager** (Final Jeopardy style), and **Sound Effects / Confetti** on demand.
+- **Host Soundboard**: One-tap buttons (Drumroll, realistic multi-clap studio Applause, Wrong Buzzer, Airhorn, Fanfare, Clock Tick) routed to the TV.
+- **Chat Participation & Moderation**: Participate in the post-answer chat, delete messages, or toggle chat on/off.
+- **Manual Score Override (with Safety Guard)**: Add/subtract points for any team anytime (bonus points, tie-breakers, or typo fixes) — protected by an **"Are you sure?" confirmation dialog** before any change is applied.
+- **Final Review Gate (Before Final Podium)**: After the last question is revealed, Stella enters a private **Final Review** screen where she can audit all team totals, make any final manual score adjustments (with the "Are you sure?" guard), and click **"Publish Final Podium!"** to reveal the winners on the TV and all contestant phones simultaneously.
+
+### C. Team Phone View (`/play`)
+No accounts or app installs required:
+- Scan QR code or enter 4-letter Room Code → pick a **Team Name** and build a **Custom Animal Avatar**.
+- Clean, thumb-friendly input matching the active question type:
+  - **Multiple Choice** (4 big colored tiles)
+  - **True / False** (2 big tiles)
+  - **Short Answer** (text box + submit)
+  - **Picture / GIF / Emoji** (supports either multiple-choice or short-answer response)
+  - **Final Wager** (slider/input to wager `0` up to current score before seeing the final question)
+- **Post-Answer Experience** (unlocks immediately after a team submits their answer):
+  - Shows their lock-in speed (`Answered in 2.8s!`) and, on Reveal, their exact points breakdown (`base + speed + streak`).
+  - **Live Scoreboard Tab**: Teams can check the current standings on their phone after answering any question.
+  - **Post-Answer Chat**: Teams can chat and react with other teams who have already answered (plus the Host), preventing spoilers for teams still thinking.
+  - **Live Avatar Reactions & Animations**: Teams can change their **avatar's facial expression** (happy, thinking, shocked, confident, cheering, sweating, mad) and trigger fun **animations** (like confetti bursts) that appear on the TV!
+- **Synced Scoreboard & Final Podium View on Phones**: Whenever the game enters the **Scoreboard** phase (every 3 rounds or Host-triggered) or **Final Podium** phase (after Host Final Review), every Team Phone automatically displays the full **Scoreboard / Final Podium** highlighting their team's placement, score, and celebration!
+
+---
+
+## 3. Scoring, Speed & Win Streak Formula (Editable)
+
+All points are computed authoritatively on the server so every team is judged on the same clock. Each component below can be edited in this spec or adjusted in game settings:
+
+| Component | Rule / Default Value | Notes |
+| --- | --- | --- |
+| **Base Points** | `1,000` pts (Correct) / `500` pts (Partial) / `0` pts (Wrong) | Partial applies to Host-graded Short Answer questions |
+| **Speed Bonus** | `round(200 × (remainingTime / totalTime))` (starts at `+200` pts and decreases the slower you answer) | Half scale (up to `+100`) for Partial credit |
+| **Automatic Win Streak** | `+150 × (streak - 1)` starting at 2 consecutive right answers | `2x = +150`, `3x = +300`, `4x = +450`, capped at `+600`. Resets to `0` on Wrong/Partial/No Answer |
+| **Double Points** | `× 2` multiplier | Applies to `(Base + Speed + Streak)` when `double_points = TRUE` |
+| **Final Wager** | `+wager` if Correct / `-wager` if Wrong | Team wagers `0` up to their current score before seeing the final question |
+
+**Standard Question Formula**:
+$$\text{Round Points} = \big(\text{Base} + \text{Speed Bonus} + \text{Streak Bonus}\big) \times \text{Multiplier}$$
+
+On **Reveal**, each team's phone displays the exact breakdown (e.g., `+1,310 pts (1,000 base + 160 speed + 150 streak)`).
+
+---
+
+## 4. Custom Kahoot-Style Animal Mascots (Editable Catalog)
+
+Built as a layered vector (SVG) character creator right in the Team Join flow. **Uniqueness Lock**: once a team claims an animal, it is locked out for other teams in that room so every team has a unique mascot.
+
+### A. Current Animal Mascots (10 Core + Seasonal Theme Exclusives)
+
+| Animal | Availability | Shape & Silhouette | Colors | Signature Details |
+| --- | --- | --- | --- | --- |
+| **Fox** | All themes | Pointed triangular face + sleek body | Orange fur (`#e06324`), cream belly & cheek tufts (`#fff5e9`), dark ear tips (`#2c1b12`) | Tall pointed ears, fluffy white cheek tufts, dark oval nose |
+| **Bear** | All themes | Broad sturdy shoulders + round head | Warm brown fur (`#8b5a34`), tan muzzle & belly (`#e5c6a8`) | Round ears with dark inner ear (`#5e3b21`), cozy broad snout |
+| **Cat** | All themes | Rounded feline head + slim body | Golden-orange fur (`#f2a83b`), cream belly (`#fff3d6`), pink ear insides (`#f48fb1`) | 3 whiskers on each cheek, pointy ears, pink triangle nose |
+| **Dog** | All themes | Friendly puppy head + medium body | Warm tan fur (`#b97d4b`), dark brown ears (`#6b4226`), cream muzzle (`#f7e5d0`) | Big floppy side ears, cute brown eye patch over left eye, larger dog nose |
+| **Bunny** | All themes | Round soft head + fluffy body | Off-white fur (`#efe9e2`), white belly, pink ear insides (`#f3a6b8`) | Tall slightly tilted long ears, rosy pink cheeks, pink triangle nose |
+| **Owl** | All themes | Pear-shaped feathered body + round head | Warm taupe feathers (`#7c6652`), dark brown wings (`#5c4a3c`), cream chest (`#efe6d8`) | Side wings (tucked inside sleeves when wearing hoodie/sweater), V-shaped chest feather markings, ear feather tufts, big circular facial discs, orange beak (`#f59e0b`) |
+| **Penguin** | All themes | Tall sleek oval tuxedo body + rounded head | Slate-navy (`#23303d`), snow-white belly & face mask (`#ffffff`), orange accents (`#f59e0b`) | Angled side flippers (tucked inside sleeves with flipper tips at cuffs when wearing hoodie/sweater), heart-shaped white face mask, orange beak, little orange feet |
+| **Panda** | All themes | Chubby round head + sturdy torso | Snow-white fur (`#ffffff`), charcoal-black ears, patches & shoulders (`#1f2328`) | Tilted oval black eye patches with white pupils, black shoulder/arm band |
+| **Frog** | All themes | Wide flattened head + plump body | Bright green (`#4aa045`), pale green belly (`#d5f0b8`), rosy cheeks (`#f472b6`) | Two big protruding eyes perched right on top of the head, twin dot nostrils, wide frog grin |
+| **Lion** | All themes | Round face framed by large scalloped mane | Golden fur (`#e5a432`), burnt-orange mane (`#a85517`), cream muzzle (`#fdf0d2`) | Fluffy scalloped mane outline, round ears peeking through mane |
+| **Reindeer** 🦌 | **Christmas theme only** | Sleek deer head + branching antlers | Warm chestnut (`#8d5524`), dark antlers (`#4a2c11`), cream chest (`#f5e6d3`), glowing red nose (`#dc2626`) | Branching antlers, cute side ears, bright Rudolph-red nose |
+| **Turkey** 🦃 | **Thanksgiving theme only** | Plump feathered body + fanned tail | Rich brown (`#7c4a24`), fanned autumn tail feathers (`#c8342b`, `#d97706`, `#eab308`), red wattle (`#dc2626`) | Colorful fanned tail plumage behind body, orange beak + red snood/wattle |
+
+### B. Accessories (6 Options)
+
+| Accessory | Description |
+| --- | --- |
+| **None** | Bare head / ears only |
+| **Seasonal Hat** | Automatically rotates to match the active theme: **Santa Hat** (Christmas), **Pilgrim Hat** with gold buckle (Thanksgiving), **Party Hat** in team color (Birthday), or **Baseball Cap** in team color (Classic / default) |
+| **Crown** | Gold 3-point royal crown (`#f59e0b`) |
+| **Glasses** | Dark rounded rectangular frames (`#1f2937`) with lightly tinted lenses (auto-aligned to each animal's eyes, including Frog's top eyes!) |
+| **Bow** | Side hair bow colored in the **team's assigned color** |
+| **Headphones** | Over-ear dark headband with ear cups in the team's assigned color |
+
+### C. Intricate Clothing (6 Options)
+
+| Clothing | Description |
+| --- | --- |
+| **None** | Natural animal fur / feathers / tuxedo |
+| **Hoodie** | Colored torso + angled sleeves with white cuffs, curved hood collar trim, white drawstrings, and front kangaroo pocket (Penguin flippers & Owl wings tuck cleanly inside sleeves) |
+| **Cozy Sweater** | Colored knit torso + angled sleeves, ribbed white collar, and festive white zigzag knit stripe (Penguin flippers & Owl wings tuck cleanly inside sleeves) |
+| **Scarf** | Striped knit neck wrap + hanging scarf tail with white fringes |
+| **Bowtie** | White shirt collar tips + pleated bowtie in the team's assigned color |
+| **Hero Cape** | Wide flowing cape behind the body + gold clasp medallion at the collar |
+
+### D. Theme-Specific Team Colors (Customizable + Unique Lock + Auto-Overflow)
+
+- **Safe Editing via Modal**: The Host Lobby displays a read-only preview strip of the active theme's colors plus a **🎨 Edit Colors** button that opens a dedicated modal with explicit **🗑️ Remove** buttons (no accidental click-to-delete), a color picker + **+ Add Color**, and **Reset Defaults**.
+- **Uniqueness Lock**: Just like animals, once a team claims a color, no other team in the room can pick that same color.
+- **Smart Overflow Generation**: If more teams join than there are colors in the theme palette, the app automatically generates harmonious overflow colors that match the theme vibe and avoid already-claimed colors.
+
+| Theme | Default Team Color Palette |
+| --- | --- |
+| **Christmas** 🎄 | Pine Green (`#15803d`), Festive Red (`#c8342b`), Snow White (`#f3f4f6`), Silver (`#94a3b8`), Gold (`#d99b26`) |
+| **Thanksgiving** 🦃 | Warm Brown (`#8b5a34`), Cranberry Red (`#b91c1c`), Harvest Orange (`#d95f18`), Golden Yellow (`#eab308`) |
+| **Birthday Bash** 🎂 | Coral Red (`#e85d4a`), Sky Blue (`#0284c7`), Sunny Yellow (`#f2b705`), Mint Green (`#10b981`), Berry Pink (`#db2777`) |
+| **Classic Game Show** 🎙️ | Crimson (`#c8342b`), Royal Blue (`#1d6396`), Golden Amber (`#d97706`), Forest Green (`#15803d`), Deep Teal (`#0f766e`) |
+
+### E. Live Facial Expressions on TV (7 Reactions)
+A dedicated **Live Team Mascots** strip stays visible on the TV — tapping any expression on a phone updates the mascot's face, plays a chime, and triggers an animated bounce + emoji bubble on the TV:
+- **Happy 😊** — bright eyes + friendly smile
+- **Thinking 🤔** — angled eyebrows + flat pondering mouth
+- **Shocked 😮** — wide white eyes + open O-mouth
+- **Confident 😎** — half-lidded eyes + side smirk
+- **Cheering 🥳** — happy curved arc eyes + big open cheering mouth
+- **Sweating 😅** — wavy nervous mouth + blue sweat drop
+- **Mad 😠** — furrowed V-shaped angry eyebrows + stern frown
+
+---
+
+## 5. Custom Theme & Media Studio (3-Tab Workspace)
+
+Clicking **🎨 Theme & Media Studio** on the Host screen opens a spacious **3-Tab Modal Workspace** with a **Live 16:9 TV Mini-Preview** at the top so Stella sees every change immediately:
+
+```mermaid
+flowchart TB
+    Btn["Host Lobby: 🎨 Theme & Media Studio"] --> Studio["3-Tab Studio Modal + Live 16:9 TV Preview"]
+    Studio --> T1["Tab 1: Themes & Style"]
+    Studio --> T2["Tab 2: Logo & Contest Background"]
+    Studio --> T3["Tab 3: Per-Question Backgrounds"]
+    T2 --> Picker["Shared Media Picker Modal (16:9 Previews + Upload/Search)"]
+    T3 --> Picker
+```
+
+### A. Tab 1 — Themes & Style (Clear Create / Edit / Duplicate / Delete)
+- **Theme Library**: Clearly separates **Built-in Presets** (`🎄 Christmas`, `🦃 Thanksgiving`, `🎂 Birthday Bash`, `🎙️ Classic Game Show`) from **My Custom Themes** (`⭐`).
+- **Explicit Theme Actions**:
+  - **💾 Save Changes**: Updates the currently selected theme **in place** (never silently creates duplicates).
+  - **📄 Save as New Theme**: Prompts for a new name (e.g., *"Christmas 2026"*) and saves a separate copy.
+  - **➕ New Custom Theme**: Starts a fresh blank custom theme.
+  - **🗑️ Delete Theme** *(custom themes only)*: Protected by an **"Are you sure?"** confirmation; built-in presets show **↺ Reset Preset** instead.
+  - **⬇️ Export JSON / ⬆️ Import JSON**: One-click download/upload of `family-trivia-themes.json` to back up or restore Stella's entire Theme Library in Google Drive.
+- **Style Controls**: Theme Name, Show Title & Subtitle, Display Font (`Fredoka`, `Plus Jakarta Sans`, `Georgia`, Bold Game Show), Primary Background / Accent / Highlight colors, Animated Overlay (`❄️ Snow`, `🍂 Leaves`, `🎉 Confetti`, `🎙️ Studio Glow`), and the **🎨 Edit Colors Modal**.
+
+### B. Tab 2 — Show Logo & Contest-Wide Background (Slot-First)
+- **Show Logo Slot**: Square preview of the current logo (Emoji or uploaded/searched image) with **🖼️ Choose Image / GIF...** and **Reset to Emoji**.
+- **Contest-Wide Background Slot**: 16:9 preview of the default TV background (used for Lobby, Scoreboard, and any question without a custom override) with **🖼️ Choose Photo / GIF...** and **Use Solid Color**.
+
+### C. Tab 3 — Per-Question Backgrounds (Supports Every Question)
+- Displays a clean list of **every question in the loaded deck** (`Q1`–`QN`), showing a 16:9 thumbnail preview (or *"Default"* when inheriting the Contest Background), with **🖼️ Choose Background...** / **Change...** and **Reset** buttons.
+
+### D. Shared Media Picker Modal
+- Opens for any slot (Logo, Contest Background, or any Question Background) with a clear header (e.g., *"Choose Background for Question 3"*).
+- **Question Number Dropdown** *(when choosing a Per-Question Background)*: Pre-selected to the clicked question, letting Stella switch which question (`Q1`–`QN`) receives the photo/GIF right inside the picker.
+- **Two Clean Tabs**: **🔍 Search Photos & GIFs** (search bar + quick holiday chips + Wikimedia Commons & curated gallery) and **📤 Upload from Computer / Paste URL**.
+- **Unsquished 16:9 Cards**: Every image uses `aspect-ratio: 16 / 9; object-fit: cover` with a single unmistakable **Apply** button at the bottom.
+
+---
+
+## 6. Master Google Sheet Architecture (Option A), Schema & AI Fact-Checker
+
+Stella maintains **ONE Master Google Sheet** in Google Drive (e.g., **`Stella's Family Trivia Show`**) shared as *"Anyone with the link can view"*. She can paste its URL once in the Host screen — or Dad can set `MASTER_SHEET_URL` as an environment variable on Render.com so the app auto-loads all of Stella's themes and question decks on startup! (Standalone single-tab Question sheets or `.xlsx`/`.csv` uploads also work seamlessly.)
+
+### A. Durable Configuration Saving (Two-Way Google Sheets Sync)
+- **Local MacBook dev**: Custom themes automatically persist to `data/themes.json` on disk.
+- **Safe Pull (No Silent Overwrite)**: Clicking **⬇️ Pull from Sheet** reads Question Deck tabs without overwriting your local Theme Studio edits unless you explicitly check *"Also overwrite my local Theme Studio settings from the Sheet's `Themes` tab"*.
+- **1-Click Live Write-Back (`☁️ Push to Google Sheet`)**: Deploy the included [`google-apps-script/Code.gs`](file:///home/antigravity/family-trivia-show/google-apps-script/Code.gs) web app inside Stella's Google Sheet and set `SHEET_WEBHOOK_URL` + `SHEET_WEBHOOK_SECRET` in `.env` (or Render.com) — clicking **☁️ Push to Google Sheet** writes your updated `Themes` tab and per-question `question_background` cells directly back into Stella's live Google Sheet!
+- **Instant Backup (`📥 Export Updated .xlsx`)**: Anytime (with or without the webhook), download `Stellas-Family-Trivia-Updated.xlsx` containing all current Themes and edited Question Deck backgrounds, plus **Export / Import `family-trivia-themes.json`** in the Theme Studio.
+- **Master Google Sheet (`Themes` Tab + Many Question Deck Tabs)**: Stella maintains all her themes once on the `Themes` tab, and adds as many Question Deck tabs as she wants (e.g., `Christmas 2026`, `Thanksgiving 2026`, `Family Classics`). Every non-`Themes` tab automatically appears in the Host screen's **Question Deck Dropdown**, and only `question_background` and `media` travel with the questions.
+
+### B. Master Google Sheet Structure (`1 Themes Tab + N Question Deck Tabs`)
+
+#### 1. `Themes` Tab (1 Row per Theme — Reusable Across All Trivia Nights)
+| Column | Example | Purpose |
+| --- | --- | --- |
+| `theme_id` | `christmas` | Unique slug ID (`christmas`, `thanksgiving`, `birthday`, `classic`, or any custom ID) |
+| `theme_name` | `Christmas` | Display name in Theme Library |
+| `show_title` | `Stella's Christmas Trivia` | Main title displayed on TV |
+| `subtitle` | `Cozy Holiday Family Showdown` | Subtitle on TV Lobby |
+| `logo_emoji` | `🎄` | Fallback emoji logo |
+| `logo_image_url` | `https://...` | Optional custom logo photo/GIF URL |
+| `contest_background_url` | `https://...` | Optional contest-wide TV background image/GIF URL |
+| `bg_primary` | `#132a1e` | Primary background hex color |
+| `bg_surface` | `#1c3d2c` | Secondary panel surface hex color |
+| `accent` | `#c8342b` | Primary button & highlight hex color |
+| `accent_secondary` | `#d99b26` | Secondary highlight hex color |
+| `font_display` | `'Fredoka', sans-serif` | TV & heading font family |
+| `background_style` | `snow` | `snow`, `leaves`, `confetti`, or `warm-studio` |
+| `team_colors` | `#15803d,#c8342b,#f3f4f6,#94a3b8,#d99b26` | Comma-separated unique team color swatches |
+
+#### 2. Question Deck Tabs (e.g., `Christmas 2026`, `Thanksgiving 2026`, `Dad's Birthday` — 1 Row per Question)
+
+Every tab other than `Themes` is automatically listed as a selectable Question Deck!
+
+| Column | Example | Notes |
+| --- | --- | --- |
+| `round` | `1` | Groups questions into rounds (scoreboard every 3 rounds) |
+| `type` | `multiple_choice` | `multiple_choice`, `true_false`, `short_answer`, `picture_emoji` |
+| `question` | `Which reindeer has a shiny red nose?` | Displayed on TV & phones |
+| `media` | `🦌🔴✨` or image/GIF URL | Optional emoji clue, photo, or GIF (travels with the question) |
+| `option_a`..`option_d` | `Dasher`, `Rudolph`, ... | Used for multiple choice |
+| `correct_answer` | `Rudolph` | Only visible to Host until Reveal |
+| `answer_explanation` | `Rudolph first appeared in a 1939 Montgomery Ward booklet...` | Displayed on TV & phones with the answer after Reveal |
+| `timer_sec` | `25` | Overrides default timer |
+| `double_points` | `TRUE` | Optional 2x points flag |
+| `final_wager` | `FALSE` | Marks Final Jeopardy wager round |
+| `question_background` | `https://...` or gradient | Optional per-question TV background (travels with the question) |
+| `host_note` | `Ask Grandpa if he remembers the 1964 special!` | Private note for Stella only |
+| `family_insider` | `FALSE` | If `TRUE`, skips AI fact-checking |
+
+### C. AI Fact-Check Pass (On Import or On Demand)
+When a Question Deck is loaded (or when Stella clicks **Run AI Fact-Check**):
+- Every non-`family_insider` row has **its question, correct answer, AND `answer_explanation` / background info** checked server-side by **Gemini (`gemini-2.5-flash`)** for factual accuracy, ambiguity, or outdated details.
+- Stella sees a clean review list: **Verified ✅**, **Heads-Up ⚠️** (with suggested fix + 1-click **Accept Suggested Fix** or **Keep Mine**), and **Family Lore 🏠** (skipped).
+
+---
+
+## 7. Tech Stack, Security & Local Simulator Mode
+
+- **Frontend**: React + Vite + TypeScript + Vanilla CSS (with theme custom properties).
+- **Real-Time Backend**: Node.js + Express + **Socket.IO** (sub-100ms sync across TV, Host, and Phones; server-authoritative timers).
+- **Persistence (Zero-Database Cloud Durable)**:
+  - **Local dev**: Server persists custom themes automatically to `data/themes.json`.
+  - **Cloud-durable (Render free tier)**: All themes live on the **`Themes` tab** of Stella's **Master Google Sheet** (auto-loaded via `MASTER_SHEET_URL` env var or pasted in-app), all question sets live as separate tabs in that same workbook, and **Export / Import `family-trivia-themes.json`** provides instant JSON backup/restore in Google Drive.
+- **Spreadsheet Parsing**: Direct Google Sheets XLSX fetch + SheetJS (`xlsx`) for multi-tab workbooks and uploaded `.xlsx`/`.csv` files.
+- **AI Fact-Checker**: Gemini API (`gemini-2.5-flash`, called server-side so API keys are never exposed to the browser).
+- **Security**:
+  - Host PIN required to access `/host`, import decks, or edit themes (`HOST_PIN`, default `1234`).
+  - Ephemeral 4-letter Room Codes + Host **"Lock Room"** button once all family teams have joined.
+  - Optional IP allowlist middleware via `ALLOWED_IPS` environment variable when deployed.
+- **Local Multi-Screen Simulator Mode (`/sim`)**:
+  - Built right into the app for development on MacBook: opens a single split-screen view showing the **TV Display**, **Host Controller**, and **2–3 interactive Team Phones** side-by-side — plus a **"Spawn Bot Teams"** button — so you can test the entire experience locally with `pnpm dev`.
+- **Cloud Hosting**: Ready to deploy as a single web service on **Render.com** (`render.yaml`, `Dockerfile`, `.env.example`, and `DEPLOY.md` included in the repo).
+
+---
+
+## 8. Build Status (All 4 Phases Complete)
+
+- **Phase 1 — Playable Core & Simulator** ✅: Scaffolded `family-trivia-show`, Server + Lobby (QR/code + Custom Animal Avatar builder with unique animal & unique color locks + seasonal Reindeer & Turkey) + Live Question on TV + Phone buzzers + Automatic Speed & Streak scoring + `"All Answers In!"` trigger + Answer Reveal with Explanation + TV Scoreboard every 3 rounds + `/sim` Multi-Screen Simulator.
+- **Phase 2 — Twists, Chat, Audio & Host Superpowers** ✅: Host Final Review gate before Final Podium, Synced Scoreboard & Final Podium views on contestant phones, Post-answer Team/Host Chat (with moderation), 7 Live Avatar Expressions + Player Confetti animations, Double Points, Final Wager, Short-Answer host grading, Manual Score Override (with "Are you sure?" guard), Edit Colors modal, Pause/+15s, and TV-routed Host Soundboard with realistic multi-clap studio applause.
+- **Phase 3 — Theme & Media Studio** ✅: Redesigned 3-Tab Studio modal with Live 16:9 TV Preview, in-place Save / Save as New / + New / Delete / Reset Preset, Export/Import JSON, Slot-First Logo & Contest Background, Per-Question Backgrounds list, and Shared 16:9 Media Picker with Question Number dropdown + Wikimedia Commons search & local upload.
+- **Phase 4 — Master Google Sheet Loader, AI Fact-Checker & Cloud Deploy** ✅: Multi-tab Master Google Sheet (`Themes` tab + selectable Question Deck tabs + `MASTER_SHEET_URL` auto-load), `.xlsx`/`.csv` upload, downloadable Master Starter Template (`.xlsx`), Gemini fact-check review (Q&A + `answer_explanation`), Host PIN security, Room Lock, IP allowlist, and Render.com deployment config.

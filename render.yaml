@@ -14,5 +14,9 @@ services:
         sync: false
       - key: MASTER_SHEET_URL
         sync: false
+      - key: SHEET_WEBHOOK_URL
+        sync: false
+      - key: SHEET_WEBHOOK_SECRET
+        sync: false
       - key: ALLOWED_IPS
         sync: false

@@ -35,21 +35,47 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
   const [usedGemini, setUsedGemini] = useState(false);
   const [deckNames, setDeckNames] = useState<string[]>([]);
   const [selectedDeckName, setSelectedDeckName] = useState('');
+  const [importThemes, setImportThemes] = useState(false);
+  const [webhookConfigured, setWebhookConfigured] = useState(false);
   const [checkedQuestions, setCheckedQuestions] = useState<Question[]>([]);
   const [factItems, setFactItems] = useState<FactCheckItem[]>([]);
   const [resolvedIds, setResolvedIds] = useState<Record<string, 'accepted' | 'kept'>>({});
 
   useEffect(() => {
     if (!open) return;
-    fetch('/api/decks')
+    fetch(`/api/decks?roomCode=${encodeURIComponent(roomCode)}`)
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d.deckNames)) setDeckNames(d.deckNames);
+        if (d.selectedDeckName) setSelectedDeckName(d.selectedDeckName);
+        setWebhookConfigured(Boolean(d.webhookConfigured));
       })
       .catch(() => {});
-  }, [open]);
+  }, [open, roomCode]);
 
   if (!open) return null;
+
+  const handlePushToSheet = async () => {
+    setLoading(true);
+    setError('');
+    setStatusMsg('');
+    try {
+      const resp = await fetch('/api/sheets/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomCode, deckName: selectedDeckName }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error ?? 'Failed to push to Google Sheet');
+      setStatusMsg(
+        `☁️ Saved back to Google Sheet: ${(data.updated ?? []).join(' • ') || 'Updated!'}`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Push to Google Sheet failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSelectDeck = async (deckName: string) => {
     setLoading(true);
@@ -87,7 +113,7 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
       const resp = await fetch('/api/decks/import-sheet', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomCode, url: sheetUrl }),
+        body: JSON.stringify({ roomCode, url: sheetUrl, importThemes }),
       });
       const data = await resp.json();
       if (!resp.ok || !data.ok) throw new Error(data.error ?? 'Failed to import Google Sheet');
@@ -101,7 +127,7 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
       if (data.themesLoaded) parts.push(`${data.themesLoaded} themes`);
       if (data.count) parts.push(`${data.count} questions from "${data.selectedDeckName || 'Sheet'}"`);
       if ((data.deckNames?.length ?? 0) > 1) parts.push(`${data.deckNames.length} decks available`);
-      setStatusMsg(`Loaded ${parts.join(' • ')}!`);
+      setStatusMsg(`Pulled ${parts.join(' • ')}!`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Import failed');
     } finally {
@@ -125,7 +151,7 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
       const resp = await fetch('/api/decks/import-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomCode, base64 }),
+        body: JSON.stringify({ roomCode, base64, importThemes }),
       });
       const data = await resp.json();
       if (!resp.ok || !data.ok) throw new Error(data.error ?? 'Failed to parse spreadsheet');
@@ -200,7 +226,7 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
           </button>
         </div>
 
-        {/* Master Starter Template Download */}
+        {/* Save Changes BACK to Google Sheet */}
         <div
           style={{
             display: 'flex',
@@ -208,24 +234,45 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
             alignItems: 'center',
             gap: 12,
             flexWrap: 'wrap',
-            background: '#f7f1e7',
+            background: '#edf7ed',
+            border: '1px solid #bbf7d0',
             padding: '12px 14px',
             borderRadius: 12,
           }}
         >
-          <div style={{ fontSize: '0.88rem' }}>
-            <strong>Master Google Sheet Template:</strong> Includes 1 reusable <code>Themes</code> tab
-            + multiple selectable Question Deck tabs (<code>Christmas 2026</code>, <code>Family Classics</code>).
+          <div style={{ fontSize: '0.86rem' }}>
+            <strong>Save Local Edits Back to Google Sheet:</strong> Pushes your Theme Studio
+            changes &amp; per-question backgrounds directly to Stella’s Sheet
+            {!webhookConfigured && (
+              <span style={{ color: '#56645c' }}>
+                {' '}
+                (set <code>SHEET_WEBHOOK_URL</code> using <code>google-apps-script/Code.gs</code>)
+              </span>
+            )}
+            .
           </div>
-          <a href="/api/template.xlsx" className="btn btn-secondary btn-sm">
-            <Download size={15} /> Download Master Template (.xlsx)
-          </a>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={loading}
+              onClick={handlePushToSheet}
+            >
+              ☁️ Push to Google Sheet
+            </button>
+            <a
+              href={`/api/export-master.xlsx?roomCode=${encodeURIComponent(roomCode)}`}
+              className="btn btn-light btn-sm"
+            >
+              <Download size={15} /> Export Updated .xlsx
+            </a>
+          </div>
         </div>
 
-        {/* Paste Master Google Sheet URL */}
+        {/* Pull FROM Master Google Sheet URL */}
         <form onSubmit={handleImportSheet} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label style={{ fontWeight: 700, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <LinkIcon size={15} /> Paste Master Google Sheet Link (Shared as “Anyone with the link can view”)
+            <LinkIcon size={15} /> Pull FROM Google Sheet Link (Read-Only — Shared as “Anyone with the link can view”)
           </label>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
@@ -234,10 +281,19 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
               onChange={(e) => setSheetUrl(e.target.value)}
               placeholder="https://docs.google.com/spreadsheets/d/..."
             />
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Loading...' : 'Sync Sheet'}
+            <button type="submit" className="btn btn-secondary" disabled={loading}>
+              {loading ? 'Loading...' : '⬇️ Pull from Sheet'}
             </button>
           </div>
+          <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 7, color: '#56645c' }}>
+            <input
+              type="checkbox"
+              checked={importThemes}
+              onChange={(e) => setImportThemes(e.target.checked)}
+            />
+            Also overwrite my local Theme Studio settings from the Sheet’s <code>Themes</code> tab
+            (leave unchecked to keep your local theme edits safe!)
+          </label>
         </form>
 
         {/* Question Deck Switcher (every non-Themes tab in the Master Sheet) */}
@@ -271,7 +327,7 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
           </div>
         )}
 
-        {/* Or Upload File / Fact-Check Current */}
+        {/* Or Upload File / Fact-Check Current / Starter Template */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <label className="btn btn-light btn-sm" style={{ cursor: 'pointer' }}>
             <Upload size={15} /> Upload .xlsx or .csv File
@@ -285,6 +341,9 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
           >
             <Sparkles size={15} /> Run AI Fact-Check on Current Deck
           </button>
+          <a href="/api/template.xlsx" className="btn btn-light btn-sm" style={{ marginLeft: 'auto' }}>
+            <Download size={15} /> Starter Template (.xlsx)
+          </a>
         </div>
 
         {error && (

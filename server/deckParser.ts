@@ -311,4 +311,63 @@ export function buildMasterTemplateBuffer(themes: ThemeConfig[]): Buffer {
   return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
 }
 
+export function buildExportMasterWorkbookBuffer(
+  themes: ThemeConfig[],
+  decks: Record<string, Question[]>,
+  activeDeckName?: string,
+  activeQuestions?: Question[]
+): Buffer {
+  const wb = XLSX.utils.book_new();
+
+  const themeRows = themes.map((t) => ({
+    theme_id: t.id,
+    theme_name: t.name,
+    show_title: t.showTitle,
+    subtitle: t.subtitle,
+    logo_emoji: t.logoEmoji,
+    logo_image_url: t.logoImageUrl ?? '',
+    contest_background_url: t.backgroundImageUrl ?? '',
+    bg_primary: t.bgPrimary,
+    bg_surface: t.bgSurface,
+    accent: t.accent,
+    accent_secondary: t.accentSecondary,
+    font_display: t.fontDisplay ?? "'Fredoka', sans-serif",
+    background_style: t.backgroundStyle,
+    team_colors: t.teamColors.join(','),
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(themeRows), 'Themes');
+
+  const mergedDecks: Record<string, Question[]> = { ...decks };
+  if (activeQuestions && activeQuestions.length > 0) {
+    const tabName = activeDeckName || Object.keys(mergedDecks)[0] || 'Questions';
+    mergedDecks[tabName] = activeQuestions;
+  }
+
+  for (const [tabName, qs] of Object.entries(mergedDecks)) {
+    const rows = qs.map((q) => ({
+      round: q.round,
+      type: q.type,
+      question: q.question,
+      media: q.media ?? '',
+      option_a: q.options?.[0] ?? '',
+      option_b: q.options?.[1] ?? '',
+      option_c: q.options?.[2] ?? '',
+      option_d: q.options?.[3] ?? '',
+      correct_answer: q.correctAnswer,
+      answer_explanation: q.answerExplanation,
+      timer_sec: q.timerSec,
+      double_points: q.doublePoints ? 'TRUE' : 'FALSE',
+      final_wager: q.finalWager ? 'TRUE' : 'FALSE',
+      question_background: q.questionBackground ?? '',
+      host_note: q.hostNote ?? '',
+      family_insider: q.familyInsider ? 'TRUE' : 'FALSE',
+    }));
+    const safeName = tabName.slice(0, 31);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), safeName);
+  }
+
+  return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+}
+
+
 
