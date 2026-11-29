@@ -42,6 +42,13 @@ Round Points = (Base + Speed Bonus + Streak Bonus) × Multiplier
 
 ## 🚀 Quick Start (Local MacBook)
 
+### 1-Click Launch (Recommended for Stella)
+Double-click **`Start Trivia Show.command`** in Finder. It automatically starts the server and opens a **new Google Chrome window** directly to the Host page (`http://localhost:5173/host`).
+- **Put it on the Desktop**: Right-click `Start Trivia Show.command` → **Make Alias** → drag the alias to the Desktop (you can rename it to *Stella's Trivia Show*).
+- **First-time Mac security prompt**: If macOS blocks it on the first double-click, right-click → **Open** → **Open** once and macOS will remember it.
+- **To stop**: Just close the Terminal window when the show is over.
+
+### Terminal Commands (Dev)
 ```bash
 cd ~/projects/family-trivia-show
 git pull origin main
