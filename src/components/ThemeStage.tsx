@@ -4,6 +4,7 @@ import type { ThemeConfig } from '../../shared/types.js';
 interface Props {
   theme: ThemeConfig;
   backgroundOverride?: string;
+  mode?: 'default' | 'tv';
   children: React.ReactNode;
 }
 
@@ -16,18 +17,26 @@ const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
   color: ['#e85d4a', '#f2b705', '#10b981', '#0284c7', '#db2777'][i % 5],
 }));
 
-function formatBg(val?: string): string | undefined {
+function formatBg(val?: string, mode: 'default' | 'tv' = 'default'): string | undefined {
   if (!val) return undefined;
   if (val.startsWith('http') || val.startsWith('data:image')) {
+    if (mode === 'tv') {
+      return `linear-gradient(180deg, rgba(6, 10, 18, 0.44) 0%, rgba(6, 10, 18, 0.04) 24%, rgba(6, 10, 18, 0.08) 52%, rgba(6, 10, 18, 0.56) 84%, rgba(6, 10, 18, 0.78) 100%), url("${val}") center/cover no-repeat`;
+    }
     return `linear-gradient(rgba(10, 18, 15, 0.56), rgba(10, 18, 15, 0.64)), url("${val}") center/cover no-repeat`;
   }
   return val;
 }
 
-export const ThemeStage: React.FC<Props> = ({ theme, backgroundOverride, children }) => {
+export const ThemeStage: React.FC<Props> = ({
+  theme,
+  backgroundOverride,
+  mode = 'default',
+  children,
+}) => {
   const resolvedBg =
-    formatBg(backgroundOverride) ??
-    formatBg(theme.backgroundImageUrl) ??
+    formatBg(backgroundOverride, mode) ??
+    formatBg(theme.backgroundImageUrl, mode) ??
     theme.bgPrimary;
 
   const customStyle: React.CSSProperties = {
@@ -43,8 +52,8 @@ export const ThemeStage: React.FC<Props> = ({ theme, backgroundOverride, childre
   };
 
   return (
-    <div className="app-stage" style={customStyle}>
-      <div className="stage-backdrop" />
+    <div className={`app-stage ${mode === 'tv' ? 'app-stage-tv' : ''}`} style={customStyle}>
+      {mode !== 'tv' && <div className="stage-backdrop" />}
       {theme.backgroundStyle === 'snow' && (
         <div className="snow-layer" aria-hidden="true">
           {PARTICLES.map((p, idx) => (

@@ -62,6 +62,7 @@ export const HostPage: React.FC = () => {
   });
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [wagerDrafts, setWagerDrafts] = useState<Record<string, string>>({});
 
   const handleUnlockHost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -450,25 +451,136 @@ export const HostPage: React.FC = () => {
 
         {/* WAGER PHASE HOST CONTROLS */}
         {state.phase === 'wager' && (
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <h2 style={{ margin: 0 }}>💰 Final Wager Round</h2>
-            <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-              Teams are locking in their wagers ({state.wagersLocked.length} / {state.teams.length}).
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {state.teams.map((t) => (
-                <span key={t.id} className="badge" style={{ background: '#ede6da', color: '#1c2420' }}>
-                  {t.name}: {state.wagers[t.id] !== undefined ? `${state.wagers[t.id]} pts ✅` : 'betting...'}
+          <section
+            className="card"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              border: '3px solid var(--accent-secondary)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <span className="badge badge-gold">💰 FINAL WAGER — HOST REVIEW</span>
+                <h2 style={{ margin: '6px 0 2px' }}>Review &amp; Confirm Team Wagers</h2>
+                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+                  Teams locked in: <strong>{state.wagersLocked.length} / {state.teams.length}</strong>.
+                  The question will stay hidden until you click <strong>Show Final Question</strong>.
+                </p>
+              </div>
+              {state.teams.length > 0 && state.wagersLocked.length >= state.teams.length && (
+                <span className="badge badge-green" style={{ fontSize: '0.9rem', padding: '8px 14px' }}>
+                  ✅ All Wagers In — Ready to Start!
                 </span>
-              ))}
+              )}
             </div>
-            <div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {state.teams.map((t) => {
+                const lockedVal = state.wagers[t.id];
+                const isLocked = lockedVal !== undefined;
+                const maxStd = Math.max(500, t.score);
+                const draftVal =
+                  wagerDrafts[t.id] !== undefined
+                    ? wagerDrafts[t.id]
+                    : isLocked
+                    ? String(lockedVal)
+                    : '';
+
+                return (
+                  <div
+                    key={t.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      background: isLocked ? '#f0fdf4' : '#f7f1e7',
+                      border: `1px solid ${isLocked ? '#bbf7d0' : '#e2d9cb'}`,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 180 }}>
+                      <AnimalAvatar avatar={t.avatar} size={38} />
+                      <div>
+                        <div style={{ fontWeight: 800 }}>{t.name}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                          Score: {t.score.toLocaleString()} • Standard max: {maxStd.toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span
+                        className={`badge ${isLocked ? 'badge-green' : ''}`}
+                        style={!isLocked ? { background: '#e7dfd2', color: '#56645c' } : undefined}
+                      >
+                        {isLocked ? `${lockedVal.toLocaleString()} pts ✅` : '⏳ Betting...'}
+                      </span>
+
+                      <input
+                        type="number"
+                        min={0}
+                        step={50}
+                        className="input"
+                        style={{ width: 112, padding: '6px 10px', fontSize: '0.9rem' }}
+                        placeholder="Wager pts"
+                        value={draftVal}
+                        onChange={(e) =>
+                          setWagerDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={draftVal.trim() === '' || Number.isNaN(Number(draftVal))}
+                        onClick={() => {
+                          const amt = Math.max(0, Math.round(Number(draftVal)));
+                          emit('host_set_wager', { teamId: t.id, amount: amt });
+                          setWagerDrafts((prev) => ({ ...prev, [t.id]: String(amt) }));
+                        }}
+                      >
+                        Set Wager
+                      </button>
+                      {isLocked && (
+                        <button
+                          type="button"
+                          className="btn btn-light btn-sm"
+                          title="Unlock so this team can re-submit on their phone"
+                          onClick={() => {
+                            emit('host_clear_wager', { teamId: t.id });
+                            setWagerDrafts((prev) => {
+                              const next = { ...prev };
+                              delete next[t.id];
+                              return next;
+                            });
+                          }}
+                        >
+                          Unlock
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Tip: You can edit any team’s wager directly or click <strong>Unlock</strong> to let them re-bet on their phone.
+              </span>
               <button
                 type="button"
-                className="btn btn-primary"
-                onClick={() => emit('begin_wager_question')}
+                className="btn btn-primary btn-lg"
+                onClick={() => {
+                  setWagerDrafts({});
+                  emit('begin_wager_question');
+                }}
               >
-                <Play size={16} /> Start Final Question Now
+                <Play size={18} /> Show Final Question &amp; Start Timer
               </button>
             </div>
           </section>

@@ -766,3 +766,637 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* =========================================================
+   BROADCAST 16:9 TV DISPLAY (Locked 100vh, 35% Frosted Glass)
+   ========================================================= */
+.app-stage-tv {
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+}
+
+.app-stage-tv > .stage-content {
+  height: 100%;
+}
+
+.tv-broadcast-shell {
+  height: 100vh;
+  max-height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 2.2vh 2.8vw;
+  gap: 1.4vh;
+  color: #ffffff;
+}
+
+.tv-glass {
+  background: rgba(8, 13, 24, 0.35);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 14px 40px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Top Broadcast Bug */
+.tv-bc-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2vw;
+  min-height: 0;
+}
+
+.tv-brand-bug {
+  display: inline-flex;
+  align-items: center;
+  gap: 1vw;
+  padding: 0.8vh 1.3vw 0.8vh 0.9vw;
+  border-radius: 999px;
+  background: rgba(8, 13, 24, 0.42);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.tv-brand-logo {
+  width: clamp(36px, 3vw, 52px);
+  height: clamp(36px, 3vw, 52px);
+  border-radius: 50%;
+  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(1.3rem, 2vw, 2rem);
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(251, 191, 36, 0.65);
+  flex-shrink: 0;
+}
+
+.tv-brand-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 1.85vw, 2rem);
+  line-height: 1.05;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+}
+
+.tv-brand-sub {
+  font-size: clamp(0.76rem, 1vw, 1rem);
+  color: rgba(241, 245, 249, 0.88);
+  font-weight: 700;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+.tv-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.8vw;
+  flex-wrap: nowrap;
+}
+
+.tv-special-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5vw;
+  padding: 0.9vh 1.4vw;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 1.35vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #111827;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  box-shadow:
+    0 0 24px rgba(245, 158, 11, 0.6),
+    0 6px 18px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.tv-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55vw;
+  padding: 0.75vh 1.2vw;
+  border-radius: 999px;
+  background: rgba(8, 13, 24, 0.46);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  white-space: nowrap;
+}
+
+.tv-code-pill .lbl {
+  font-size: clamp(0.68rem, 0.82vw, 0.85rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(226, 232, 240, 0.8);
+}
+
+.tv-code-pill .val {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 1.35vw, 1.45rem);
+  letter-spacing: 0.14em;
+  color: #fbbf24;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+/* Middle Hero Stage */
+.tv-bc-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 0;
+  gap: 1.3vh;
+  padding-bottom: 0.3vh;
+}
+
+.tv-bc-stage.centered {
+  justify-content: center;
+}
+
+/* Prominent Broadcast Timer Strip */
+.tv-timer-banner {
+  width: 92%;
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+  padding: 1.1vh 1.6vw;
+  border-radius: 16px;
+}
+
+.tv-timer-banner.urgent {
+  border-color: rgba(248, 113, 113, 0.85);
+  box-shadow: 0 0 28px rgba(239, 68, 68, 0.55), 0 12px 30px rgba(0, 0, 0, 0.4);
+  animation: tvPulseUrgent 0.8s ease-in-out infinite;
+}
+
+@keyframes tvPulseUrgent {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.012); }
+}
+
+.tv-timer-track {
+  flex: 1;
+  height: clamp(14px, 1.8vh, 22px);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  padding: 2px;
+}
+
+.tv-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #fbbf24);
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.6);
+  transition: width 0.24s linear, background 0.25s ease;
+}
+
+.tv-timer-fill.urgent {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.85);
+}
+
+.tv-timer-readout {
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 2.85vw, 2.9rem);
+  line-height: 1;
+  min-width: clamp(72px, 6.2vw, 116px);
+  text-align: right;
+  color: #fde047;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.8);
+}
+
+.tv-timer-readout.urgent {
+  color: #fca5a5;
+}
+
+/* Floating Clue Media Showcase */
+.tv-clue-showcase {
+  padding: 1.2vh 2.4vw;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 82%;
+  max-height: 22vh;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.tv-clue-showcase img {
+  max-height: 19vh;
+  max-width: 100%;
+  border-radius: 12px;
+  object-fit: contain;
+  display: block;
+}
+
+.tv-clue-emoji {
+  font-size: clamp(2.2rem, 4.2vw, 4.4rem);
+  letter-spacing: 0.16em;
+  line-height: 1.1;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+}
+
+/* Main Broadcast Question Card */
+.tv-question-card {
+  width: 92%;
+  border-radius: 22px;
+  padding: 2vh 2.2vw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5vh;
+  min-height: 0;
+}
+
+.tv-q-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1vw;
+  flex-wrap: wrap;
+}
+
+.tv-q-type {
+  font-size: clamp(0.78rem, 0.95vw, 1rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fde047;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5vw;
+}
+
+.tv-q-type::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fde047;
+  box-shadow: 0 0 10px #fde047;
+}
+
+.tv-q-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.45vw, 2.6rem);
+  line-height: 1.18;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.78);
+}
+
+/* Broadcast Answer Lozenges */
+.tv-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15vh 1.2vw;
+}
+
+.tv-opt-lozenge {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  padding: 1.3vh 1.3vw;
+  border-radius: 14px;
+  background: rgba(10, 16, 30, 0.48);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-left: 6px solid var(--opt-accent, #3b82f6);
+  color: #ffffff;
+  font-size: clamp(1rem, 1.4vw, 1.55rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  transition: all 0.25s ease;
+}
+
+.tv-opt-lozenge.opt-0 { --opt-accent: #f43f5e; }
+.tv-opt-lozenge.opt-1 { --opt-accent: #3b82f6; }
+.tv-opt-lozenge.opt-2 { --opt-accent: #f59e0b; }
+.tv-opt-lozenge.opt-3 { --opt-accent: #10b981; }
+
+.tv-opt-letter {
+  width: clamp(30px, 2.3vw, 42px);
+  height: clamp(30px, 2.3vw, 42px);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 1.2vw, 1.35rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tv-opt-lozenge.correct {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.88), rgba(5, 150, 105, 0.92));
+  border-color: #6ee7b7;
+  border-left-color: #fde047;
+  box-shadow: 0 0 28px rgba(16, 185, 129, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transform: scale(1.015);
+}
+
+.tv-opt-lozenge.correct .tv-opt-letter {
+  background: #fde047;
+  color: #064e3b;
+  border-color: #fef08a;
+  text-shadow: none;
+}
+
+.tv-opt-lozenge.dimmed {
+  opacity: 0.34;
+  background: rgba(10, 16, 30, 0.28);
+}
+
+.tv-opt-check {
+  margin-left: auto;
+  font-size: clamp(0.75rem, 0.95vw, 1rem);
+  font-weight: 800;
+  padding: 0.35vh 0.8vw;
+  border-radius: 999px;
+  background: rgba(6, 78, 59, 0.5);
+  color: #ecfdf5;
+  white-space: nowrap;
+}
+
+/* Short-answer reveal pill */
+.tv-short-answer-reveal {
+  padding: 1.4vh 1.6vw;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.88), rgba(5, 150, 105, 0.92));
+  border: 1px solid #6ee7b7;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 1.8vw, 1.9rem);
+  box-shadow: 0 0 26px rgba(16, 185, 129, 0.5);
+}
+
+/* Compact "Did You Know?" Broadcast Ribbon */
+.tv-fact-ribbon {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8vw;
+  padding: 1.1vh 1.3vw;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.52);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-left: 5px solid #fde047;
+  font-size: clamp(0.88rem, 1.12vw, 1.2rem);
+  line-height: 1.35;
+  color: #fef3c7;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+
+.tv-fact-ribbon strong {
+  color: #fde047;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: clamp(0.78rem, 0.95vw, 1rem);
+  flex-shrink: 0;
+}
+
+/* Unified Broadcast Contestant Podium Dock */
+.tv-podium-dock {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.9vw;
+  min-height: 0;
+  width: 100%;
+}
+
+.tv-podium-pod {
+  flex: 1 1 0;
+  max-width: 24vw;
+  min-width: 0;
+  border-radius: 16px;
+  padding: 1vh 1vw;
+  display: flex;
+  align-items: center;
+  gap: 0.85vw;
+  position: relative;
+  transition: all 0.25s ease;
+}
+
+.tv-podium-pod.buzzed {
+  border-color: rgba(251, 191, 36, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(251, 191, 36, 0.22);
+}
+
+.tv-podium-pod.earned {
+  border-color: rgba(52, 211, 153, 0.82);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(16, 185, 129, 0.28);
+}
+
+.tv-podium-pod.reacting {
+  animation: mascotBounce 0.55s ease;
+}
+
+.tv-pod-avatar {
+  position: relative;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+}
+
+.tv-pod-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3vh;
+}
+
+.tv-pod-name {
+  font-weight: 800;
+  font-size: clamp(0.85rem, 1.1vw, 1.18rem);
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+.tv-pod-status {
+  display: flex;
+  align-items: center;
+  gap: 0.45vw;
+  font-size: clamp(0.75rem, 0.9vw, 0.96rem);
+  font-weight: 700;
+  flex-wrap: wrap;
+}
+
+.tv-pod-speed {
+  color: #fde047;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+
+.tv-pod-waiting {
+  color: rgba(226, 232, 240, 0.76);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+.tv-pod-pts {
+  padding: 0.2vh 0.55vw;
+  border-radius: 999px;
+  font-size: clamp(0.72rem, 0.85vw, 0.9rem);
+  font-weight: 800;
+}
+
+.tv-pod-pts.plus {
+  background: rgba(16, 185, 129, 0.85);
+  color: #ffffff;
+}
+
+.tv-pod-pts.zero {
+  background: rgba(220, 38, 38, 0.78);
+  color: #ffffff;
+}
+
+/* Broadcast Lobby, Wager, Scoreboard & Final Podium */
+.tv-bc-lobby {
+  width: 92%;
+  display: grid;
+  grid-template-columns: minmax(240px, 30%) 1fr;
+  gap: 2vw;
+  align-items: center;
+}
+
+.tv-bc-qr-card {
+  border-radius: 22px;
+  padding: 2.4vh 1.8vw;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2vh;
+}
+
+.tv-bc-teams-panel {
+  border-radius: 22px;
+  padding: 2.4vh 2vw;
+  max-height: 70vh;
+  overflow: hidden;
+}
+
+.tv-bc-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(120px, 12vw, 175px), 1fr));
+  gap: 1.2vw;
+  margin-top: 1.6vh;
+}
+
+.tv-bc-roster-tile {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 16px;
+  padding: 1.4vh 0.8vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7vh;
+  text-align: center;
+  animation: popIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+.tv-bc-wager-card {
+  width: min(86%, 860px);
+  border-radius: 24px;
+  padding: 3.4vh 3vw;
+  text-align: center;
+  border: 2px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 0 40px rgba(245, 158, 11, 0.25), 0 18px 46px rgba(0, 0, 0, 0.45);
+}
+
+.tv-bc-podium-wrap {
+  width: min(82%, 900px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6vh;
+  max-height: 78vh;
+}
+
+.tv-bc-podium-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1vh;
+}
+
+.tv-bc-podium-row {
+  display: flex;
+  align-items: center;
+  gap: 1.3vw;
+  padding: 1.35vh 1.6vw;
+  border-radius: 18px;
+}
+
+.tv-bc-podium-row.rank-1 {
+  border-color: rgba(251, 191, 36, 0.85);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 28px rgba(251, 191, 36, 0.28);
+}
+
+.tv-rank-medal {
+  width: clamp(38px, 3.2vw, 54px);
+  height: clamp(38px, 3.2vw, 54px);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 1.4vw, 1.5rem);
+  font-weight: 700;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.tv-bc-podium-row.rank-1 .tv-rank-medal {
+  background: linear-gradient(135deg, #fde047, #d97706);
+  color: #1c1917;
+}
+
+.tv-bc-podium-row.rank-2 .tv-rank-medal {
+  background: linear-gradient(135deg, #f8fafc, #94a3b8);
+  color: #0f172a;
+}
+
+.tv-bc-podium-row.rank-3 .tv-rank-medal {
+  background: linear-gradient(135deg, #fdba74, #b45309);
+  color: #1c1917;
+}
+
+.tv-all-in-pill {
+  padding: 1.4vh 2.8vw;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #111827;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 2.3rem);
+  font-weight: 700;
+  box-shadow: 0 0 36px rgba(245, 158, 11, 0.65), 0 12px 30px rgba(0, 0, 0, 0.4);
+  animation: popIn 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+

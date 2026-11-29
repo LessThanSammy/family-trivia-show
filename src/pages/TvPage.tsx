@@ -94,11 +94,11 @@ export const TvPage: React.FC = () => {
 
   if (error) {
     return (
-      <ThemeStage theme={theme}>
-        <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <div className="card" style={{ maxWidth: 420, textAlign: 'center' }}>
-            <h2>TV Display</h2>
-            <p>{error}</p>
+      <ThemeStage theme={theme} mode="tv">
+        <div className="tv-broadcast-shell" style={{ placeItems: 'center', display: 'grid' }}>
+          <div className="tv-glass" style={{ maxWidth: 440, padding: 28, borderRadius: 20, textAlign: 'center' }}>
+            <h2 style={{ marginTop: 0 }}>TV Display</h2>
+            <p style={{ marginBottom: 0 }}>{error}</p>
           </div>
         </div>
       </ThemeStage>
@@ -107,9 +107,11 @@ export const TvPage: React.FC = () => {
 
   if (!state) {
     return (
-      <ThemeStage theme={theme}>
-        <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <div className="card-dark">Connecting to Room {roomCode.toUpperCase()}...</div>
+      <ThemeStage theme={theme} mode="tv">
+        <div className="tv-broadcast-shell" style={{ placeItems: 'center', display: 'grid' }}>
+          <div className="tv-glass" style={{ padding: '18px 28px', borderRadius: 18, fontWeight: 700 }}>
+            Connecting to Room {roomCode.toUpperCase()}...
+          </div>
         </div>
       </ThemeStage>
     );
@@ -119,32 +121,33 @@ export const TvPage: React.FC = () => {
   const timerPct =
     state.timerTotalMs > 0 ? Math.max(0, (state.timerRemainingMs / state.timerTotalMs) * 100) : 0;
   const timerSec = Math.ceil(state.timerRemainingMs / 1000);
+  const isUrgent = state.phase === 'question' && !state.timerPaused && timerSec <= 5;
   const bgOverride =
     state.phase === 'question' || state.phase === 'all_in' || state.phase === 'reveal'
       ? q?.questionBackground
       : undefined;
 
+  const isQuestionFlow =
+    state.phase === 'question' || state.phase === 'all_in' || state.phase === 'reveal';
+  const allWagersIn =
+    state.teams.length > 0 && state.wagersLocked.length >= state.teams.length;
+  const podAvatarSize = state.teams.length > 5 ? 40 : 48;
+
   return (
-    <ThemeStage theme={theme} backgroundOverride={bgOverride}>
+    <ThemeStage theme={theme} backgroundOverride={bgOverride} mode="tv">
       <ConfettiBurst burstKey={confettiKey} />
-      <div className="tv-shell">
-        {/* Top Bar */}
-        <header className="tv-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div className="tv-broadcast-shell">
+        {/* ROW 1: TOP BROADCAST BUG */}
+        <header className="tv-bc-topbar">
+          <div className="tv-brand-bug">
             {theme.logoImageUrl ? (
-              <img
-                src={theme.logoImageUrl}
-                alt="Show logo"
-                style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'cover', border: '2px solid rgba(255,255,255,0.25)' }}
-              />
+              <img src={theme.logoImageUrl} alt="Show logo" className="tv-brand-logo" />
             ) : (
-              <span style={{ fontSize: '2.1rem' }}>{theme.logoEmoji}</span>
+              <div className="tv-brand-logo">{theme.logoEmoji}</div>
             )}
             <div>
-              <h1 style={{ margin: 0, fontSize: 'clamp(1.3rem, 2.5vw, 1.9rem)' }}>
-                {theme.showTitle}
-              </h1>
-              <div style={{ fontSize: '0.88rem', color: 'var(--text-on-dark-muted)' }}>
+              <h1 className="tv-brand-title">{theme.showTitle}</h1>
+              <div className="tv-brand-sub">
                 {q
                   ? `Round ${q.round} • Question ${state.currentQuestionIndex + 1} of ${state.totalQuestions}`
                   : theme.subtitle}
@@ -152,19 +155,19 @@ export const TvPage: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="tv-topbar-right">
             {state.reviewingPrior && (
-              <span className="badge badge-gold">🔎 REVIEWING PRIOR QUESTION</span>
+              <span className="tv-special-pill">🔎 Reviewing Prior</span>
             )}
             {q?.doublePoints && state.phase !== 'lobby' && (
-              <span className="badge badge-gold">2X DOUBLE POINTS</span>
+              <span className="tv-special-pill">⚡ 2X Double Points</span>
             )}
-            {q?.finalWager && state.phase !== 'lobby' && (
-              <span className="badge badge-gold">💰 FINAL WAGER</span>
+            {(q?.finalWager || state.phase === 'wager') && state.phase !== 'lobby' && (
+              <span className="tv-special-pill">💰 Final Wager</span>
             )}
-            <div className="tv-room-pill">
-              <span style={{ fontSize: '0.78rem', opacity: 0.75, letterSpacing: '0.04em' }}>CODE</span>
-              <span>{state.roomCode}</span>
+            <div className="tv-code-pill">
+              <span className="lbl">CODE</span>
+              <span className="val">{state.roomCode}</span>
             </div>
             {!muted && !audioUnlocked && (
               <button
@@ -178,12 +181,13 @@ export const TvPage: React.FC = () => {
                   }
                 }}
               >
-                <Volume2 size={16} /> Click to Enable TV Audio
+                <Volume2 size={16} /> Enable Audio
               </button>
             )}
             <button
               type="button"
               className="btn btn-ghost btn-sm"
+              style={{ borderRadius: 999, background: 'rgba(8, 13, 24, 0.45)' }}
               onClick={() => {
                 setMuted((m) => {
                   const next = !m;
@@ -202,338 +206,413 @@ export const TvPage: React.FC = () => {
           </div>
         </header>
 
-        {/* LOBBY */}
-        {state.phase === 'lobby' && (
-          <section className="tv-lobby-grid">
-            <div className="card" style={{ textAlign: 'center' }}>
-              <div style={{ fontWeight: 800, fontSize: '1.1rem', marginBottom: 12 }}>
-                Scan to Join on Your Phone
-              </div>
-              <div
-                style={{
-                  background: '#fff',
-                  padding: 14,
-                  borderRadius: 16,
-                  display: 'inline-block',
-                  border: '2px solid #ece3d5',
-                }}
-              >
-                <QRCodeSVG value={joinUrl} size={180} />
-              </div>
-              <div
-                style={{
-                  marginTop: 14,
-                  fontFamily: 'var(--font-display)',
-                  fontSize: '2rem',
-                  letterSpacing: '0.16em',
-                  color: 'var(--accent)',
-                }}
-              >
-                {state.roomCode}
-              </div>
-              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                {state.teams.length} {state.teams.length === 1 ? 'team' : 'teams'} ready
-              </div>
-            </div>
-
-            <div>
-              <h2 style={{ margin: '0 0 14px', fontSize: '1.5rem' }}>
-                Teams in the Living Room
-              </h2>
-              {state.teams.length === 0 ? (
-                <div className="card-dark" style={{ textAlign: 'center', padding: 36 }}>
-                  <p style={{ margin: 0, fontSize: '1.1rem', opacity: 0.85 }}>
-                    Waiting for teams to pick their animal mascots and join...
-                  </p>
+        {/* ROW 2: HERO STAGE */}
+        <main className={`tv-bc-stage ${isQuestionFlow ? '' : 'centered'}`}>
+          {/* LOBBY */}
+          {state.phase === 'lobby' && (
+            <section className="tv-bc-lobby">
+              <div className="tv-bc-qr-card tv-glass">
+                <div
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 'clamp(0.95rem, 1.2vw, 1.25rem)',
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    color: '#fde047',
+                    textShadow: '0 2px 8px rgba(0,0,0,0.75)',
+                  }}
+                >
+                  Scan to Join on Your Phone
                 </div>
-              ) : (
-                <div className="team-roster-grid">
-                  {state.teams.map((team) => (
-                    <div key={team.id} className="team-chip-card">
-                      <AnimalAvatar avatar={team.avatar} size={78} />
-                      <div style={{ fontWeight: 800, fontSize: '1rem' }}>{team.name}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* FINAL WAGER PHASE */}
-        {state.phase === 'wager' && (
-          <section className="card" style={{ textAlign: 'center', padding: 36, maxWidth: 720, margin: '24px auto' }}>
-            <div style={{ fontSize: '3rem' }}>💰</div>
-            <h2 style={{ fontSize: '2.2rem', margin: '8px 0' }}>Final Wager Round!</h2>
-            <p style={{ fontSize: '1.1rem', color: 'var(--text-muted)', margin: '0 0 20px' }}>
-              Place your bets on your phones before the final question appears!
-            </p>
-            <div className="speed-feed" style={{ justifyContent: 'center' }}>
-              {state.teams.map((t) => {
-                const locked = state.wagersLocked.includes(t.id);
-                return (
-                  <div
-                    key={t.id}
-                    className="speed-pill"
-                    style={{
-                      background: locked ? '#dcfce7' : '#f3ede2',
-                      color: locked ? '#14532d' : '#56645c',
-                    }}
-                  >
-                    <AnimalAvatar avatar={t.avatar} size={30} />
-                    <span>{t.name}</span>
-                    <span>{locked ? '✅ Bet Locked' : '⏳ Betting...'}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* HOST FINAL REVIEW SUSPENSE SCREEN */}
-        {state.phase === 'final_review' && (
-          <section className="all-in-banner" style={{ maxWidth: 720, margin: '40px auto', padding: 44 }}>
-            <div style={{ fontSize: '3.2rem' }}>🥁</div>
-            <h2>Drumroll Please...</h2>
-            <div style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: 8 }}>
-              Stella is reviewing the final scores before unveiling the Final Podium!
-            </div>
-          </section>
-        )}
-
-        {/* LIVE QUESTION / ALL ANSWERS IN / REVEAL */}
-        {(state.phase === 'question' || state.phase === 'all_in' || state.phase === 'reveal') && q && (
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 18, flex: 1 }}>
-            {state.phase === 'question' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div className="timer-track" style={{ flex: 1 }}>
-                  <div
-                    className={`timer-fill ${timerSec <= 5 ? 'urgent' : ''}`}
-                    style={{ width: `${timerPct}%` }}
-                  />
+                <div
+                  style={{
+                    background: '#fff',
+                    padding: 12,
+                    borderRadius: 16,
+                    display: 'inline-block',
+                    boxShadow: '0 10px 26px rgba(0,0,0,0.35)',
+                  }}
+                >
+                  <QRCodeSVG value={joinUrl} size={172} />
                 </div>
                 <div
                   className="font-display"
                   style={{
-                    minWidth: 58,
-                    textAlign: 'right',
-                    fontSize: '1.6rem',
-                    color: timerSec <= 5 ? '#fca5a5' : '#fff',
+                    fontSize: 'clamp(1.8rem, 2.8vw, 2.8rem)',
+                    letterSpacing: '0.18em',
+                    color: '#ffffff',
+                    textShadow: '0 3px 12px rgba(0,0,0,0.8)',
                   }}
                 >
-                  {state.timerPaused ? 'PAUSED' : `${timerSec}s`}
+                  {state.roomCode}
+                </div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'rgba(241,245,249,0.88)' }}>
+                  {state.teams.length} {state.teams.length === 1 ? 'team' : 'teams'} ready
                 </div>
               </div>
-            )}
 
-            {state.phase === 'all_in' && (
-              <div className="all-in-banner">
-                <h2>🎉 All Answers In!</h2>
-                <div style={{ fontWeight: 700, marginTop: 4 }}>
-                  Get ready for the reveal...
-                </div>
-              </div>
-            )}
-
-            <div className="card" style={{ padding: '26px 28px' }}>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-                <span
-                  className="badge"
-                  style={{ background: '#ede6da', color: 'var(--text-primary)' }}
+              <div className="tv-bc-teams-panel tv-glass">
+                <h2
+                  style={{
+                    margin: 0,
+                    fontSize: 'clamp(1.3rem, 2vw, 2rem)',
+                    textShadow: '0 2px 10px rgba(0,0,0,0.75)',
+                  }}
                 >
-                  {q.type.replace('_', ' ').toUpperCase()}
-                </span>
-                {q.doublePoints && <span className="badge badge-gold">2X POINTS</span>}
-                {q.finalWager && <span className="badge badge-gold">💰 FINAL WAGER</span>}
+                  Teams in the Living Room
+                </h2>
+                {state.teams.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '5vh 2vw', opacity: 0.9, fontSize: '1.15rem' }}>
+                    Waiting for teams to pick their animal mascots and join...
+                  </div>
+                ) : (
+                  <div className="tv-bc-roster-grid">
+                    {state.teams.map((team) => (
+                      <div key={team.id} className="tv-bc-roster-tile">
+                        <div className="tv-pod-avatar" style={{ padding: 4 }}>
+                          <AnimalAvatar avatar={team.avatar} size={68} />
+                        </div>
+                        <div
+                          style={{
+                            fontWeight: 800,
+                            fontSize: 'clamp(0.9rem, 1.15vw, 1.15rem)',
+                            textShadow: '0 2px 8px rgba(0,0,0,0.75)',
+                          }}
+                        >
+                          {team.name}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
+            </section>
+          )}
 
+          {/* FINAL WAGER PHASE */}
+          {state.phase === 'wager' && (
+            <section className="tv-bc-wager-card tv-glass">
+              <div style={{ marginBottom: '1.2vh' }}>
+                <span className="tv-special-pill" style={{ fontSize: 'clamp(1.1rem, 1.65vw, 1.7rem)' }}>
+                  💰 Final Wager Round
+                </span>
+              </div>
               <h2
                 style={{
-                  margin: 0,
-                  fontSize: 'clamp(1.45rem, 3vw, 2.25rem)',
-                  lineHeight: 1.25,
+                  fontSize: 'clamp(1.9rem, 3.2vw, 3.2rem)',
+                  margin: '1vh 0 0.8vh',
+                  textShadow: '0 3px 16px rgba(0,0,0,0.8)',
                 }}
               >
-                {q.question}
+                {allWagersIn ? 'All Wagers Locked In!' : 'Place Your Bets Now!'}
               </h2>
+              <p
+                style={{
+                  fontSize: 'clamp(1rem, 1.4vw, 1.45rem)',
+                  color: '#fef3c7',
+                  margin: '0 0 2.4vh',
+                  fontWeight: 600,
+                  textShadow: '0 2px 10px rgba(0,0,0,0.75)',
+                }}
+              >
+                {allWagersIn
+                  ? 'Waiting for the Host to review wagers and reveal the final question...'
+                  : 'Lock in your wager on your phone before the final question appears!'}
+              </p>
+              <div className="speed-feed" style={{ justifyContent: 'center', gap: '1vw' }}>
+                {state.teams.map((t) => {
+                  const locked = state.wagersLocked.includes(t.id);
+                  return (
+                    <div
+                      key={t.id}
+                      className="tv-glass"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '1vh 1.3vw',
+                        borderRadius: 999,
+                        borderColor: locked ? 'rgba(52, 211, 153, 0.85)' : 'rgba(255,255,255,0.25)',
+                        background: locked ? 'rgba(16, 185, 129, 0.32)' : 'rgba(8, 13, 24, 0.45)',
+                        fontWeight: 800,
+                        fontSize: 'clamp(0.9rem, 1.15vw, 1.2rem)',
+                      }}
+                    >
+                      <div className="tv-pod-avatar" style={{ borderRadius: '50%', padding: 2 }}>
+                        <AnimalAvatar avatar={t.avatar} size={32} />
+                      </div>
+                      <span>{t.name}</span>
+                      <span style={{ color: locked ? '#6ee7b7' : '#fde047' }}>
+                        {locked ? '✅ Bet Locked' : '⏳ Betting...'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* HOST FINAL REVIEW SUSPENSE SCREEN */}
+          {state.phase === 'final_review' && (
+            <section className="tv-bc-wager-card tv-glass">
+              <div style={{ fontSize: 'clamp(2.8rem, 4.5vw, 4.5rem)' }}>🥁</div>
+              <h2
+                style={{
+                  fontSize: 'clamp(2rem, 3.4vw, 3.5rem)',
+                  margin: '1vh 0',
+                  textShadow: '0 3px 16px rgba(0,0,0,0.8)',
+                }}
+              >
+                Drumroll Please...
+              </h2>
+              <div
+                style={{
+                  fontSize: 'clamp(1.05rem, 1.45vw, 1.5rem)',
+                  fontWeight: 700,
+                  color: '#fef3c7',
+                  textShadow: '0 2px 10px rgba(0,0,0,0.75)',
+                }}
+              >
+                Finalizing scores before unveiling the Final Podium!
+              </div>
+            </section>
+          )}
+
+          {/* LIVE QUESTION / ALL ANSWERS IN / REVEAL */}
+          {isQuestionFlow && q && (
+            <>
+              {state.phase === 'question' && (
+                <div className={`tv-timer-banner tv-glass ${isUrgent ? 'urgent' : ''}`}>
+                  <div className="tv-timer-track">
+                    <div
+                      className={`tv-timer-fill ${isUrgent ? 'urgent' : ''}`}
+                      style={{ width: `${timerPct}%` }}
+                    />
+                  </div>
+                  <div className={`tv-timer-readout ${isUrgent ? 'urgent' : ''}`}>
+                    {state.timerPaused ? 'PAUSED' : `${timerSec}s`}
+                  </div>
+                </div>
+              )}
+
+              {state.phase === 'all_in' && (
+                <div className="tv-all-in-pill">🎉 All Answers In! Get Ready for the Reveal...</div>
+              )}
 
               {q.media && (
-                <div
-                  style={{
-                    marginTop: 18,
-                    textAlign: 'center',
-                    padding: 16,
-                    background: '#f7f1e7',
-                    borderRadius: 16,
-                  }}
-                >
-                  {q.media.startsWith('http') ? (
-                    <img
-                      src={q.media}
-                      alt="Question clue"
-                      style={{ maxHeight: 220, maxWidth: '100%', borderRadius: 12 }}
-                    />
+                <div className="tv-clue-showcase tv-glass">
+                  {q.media.startsWith('http') || q.media.startsWith('data:image') ? (
+                    <img src={q.media} alt="Question clue" />
                   ) : (
-                    <div style={{ fontSize: 'clamp(2.4rem, 5vw, 3.8rem)', letterSpacing: '0.18em' }}>
-                      {q.media}
-                    </div>
+                    <div className="tv-clue-emoji">{q.media}</div>
                   )}
                 </div>
               )}
 
-              {q.options && q.options.length > 0 && (
-                <div className="options-grid" style={{ marginTop: 22 }}>
-                  {q.options.map((opt, idx) => {
-                    const isCorrect =
-                      state.phase === 'reveal' &&
-                      q.correctAnswer?.toLowerCase() === opt.toLowerCase();
-                    const isDimmed = state.phase === 'reveal' && !isCorrect;
-                    return (
-                      <div
-                        key={opt}
-                        className={`option-tile tile-${idx % 4} ${isCorrect ? 'correct-highlight' : ''} ${isDimmed ? 'dimmed' : ''}`}
-                        style={{ cursor: 'default' }}
+              <div className="tv-question-card tv-glass">
+                <div className="tv-q-header">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.8vw', flexWrap: 'wrap' }}>
+                    <span className="tv-q-type">
+                      {state.phase === 'reveal'
+                        ? 'Answer Reveal'
+                        : q.type.replace('_', ' ').toUpperCase()}
+                    </span>
+                    {q.doublePoints && (
+                      <span
+                        className="tv-special-pill"
+                        style={{ padding: '0.4vh 0.95vw', fontSize: 'clamp(0.8rem, 1.05vw, 1.1rem)' }}
                       >
-                        <span className="option-letter">{LETTERS[idx]}</span>
-                        <span>{opt}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {state.phase === 'reveal' && (!q.options || q.options.length === 0) && (
-                <div
-                  style={{
-                    marginTop: 20,
-                    padding: '16px 20px',
-                    borderRadius: 14,
-                    background: '#15803d',
-                    color: '#fff',
-                    fontSize: '1.35rem',
-                    fontWeight: 800,
-                  }}
-                >
-                  Answer: {q.correctAnswer}
-                </div>
-              )}
-
-              {state.phase === 'reveal' && q.answerExplanation && (
-                <div className="explanation-box" style={{ marginTop: 18 }}>
-                  <strong>Did You Know?</strong> {q.answerExplanation}
-                </div>
-              )}
-            </div>
-
-            {/* Live Answer Speed Feed */}
-            <div className="card-dark">
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 10,
-                }}
-              >
-                <span style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Zap size={16} />
-                  Live Speed Feed ({state.submissions.length} / {state.teams.length})
-                </span>
-              </div>
-
-              {state.submissions.length === 0 ? (
-                <div style={{ fontSize: '0.92rem', opacity: 0.72 }}>
-                  Waiting for teams to buzz in...
-                </div>
-              ) : (
-                <div className="speed-feed">
-                  {state.submissions.map((sub) => {
-                    const team = state.teams.find((t) => t.id === sub.teamId);
-                    const secs = (sub.elapsedMs / 1000).toFixed(1);
-                    return (
-                      <div key={sub.teamId} className="speed-pill">
-                        {team && <AnimalAvatar avatar={team.avatar} size={30} />}
-                        <span>{sub.teamName}</span>
-                        <span style={{ color: 'var(--accent)', fontWeight: 800 }}>{secs}s</span>
-                        {state.phase === 'reveal' && sub.pointsAwarded !== undefined && (
-                          <span
-                            className={`badge ${sub.pointsAwarded > 0 ? 'badge-green' : 'badge-red'}`}
-                          >
-                            {sub.pointsAwarded > 0 ? `+${sub.pointsAwarded}` : sub.pointsAwarded}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Live Team Mascot Reaction Strip */}
-            {state.teams.length > 0 && (
-              <div className="card-dark">
-                <div style={{ fontSize: '0.84rem', fontWeight: 700, marginBottom: 10, opacity: 0.85 }}>
-                  🎭 Live Team Mascots
-                </div>
-                <div className="mascot-strip">
-                  {state.teams.map((t) => {
-                    const exObj = EXPRESSIONS.find((e) => e.id === t.avatar.expression) ?? EXPRESSIONS[0];
-                    const isReacting = Boolean(t.lastReactAt && Date.now() - t.lastReactAt < 2500);
-                    return (
-                      <div key={t.id} className={`mascot-badge ${isReacting ? 'reacting' : ''}`}>
-                        {isReacting && <span className="react-bubble">{exObj.emoji}</span>}
-                        <AnimalAvatar avatar={t.avatar} size={56} />
-                        <span>{t.name}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* SCOREBOARD (Every 3 Rounds) & FINAL PODIUM */}
-        {(state.phase === 'scoreboard' || state.phase === 'finished') && (
-          <section style={{ maxWidth: 820, width: '100%', margin: '0 auto' }}>
-            <div style={{ textAlign: 'center', marginBottom: 20 }}>
-              <Trophy size={44} color="#f59e0b" />
-              <h2 style={{ margin: '8px 0 4px', fontSize: 'clamp(1.8rem, 3.5vw, 2.7rem)' }}>
-                {state.phase === 'finished' ? 'Final Podium!' : `Scoreboard — After Round ${q?.round ?? ''}`}
-              </h2>
-            </div>
-            <div className="scoreboard-list">
-              {state.teams.map((team, idx) => (
-                <div key={team.id} className={`scoreboard-row ${idx === 0 ? 'rank-1' : ''}`}>
-                  <div className="scoreboard-rank">#{idx + 1}</div>
-                  <AnimalAvatar avatar={team.avatar} size={58} />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 800, fontSize: '1.18rem' }}>{team.name}</div>
-                    {team.streak >= 2 && (
-                      <div
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          fontSize: '0.82rem',
-                          fontWeight: 700,
-                          color: '#c85a17',
-                        }}
+                        ⚡ 2X POINTS
+                      </span>
+                    )}
+                    {q.finalWager && (
+                      <span
+                        className="tv-special-pill"
+                        style={{ padding: '0.4vh 0.95vw', fontSize: 'clamp(0.8rem, 1.05vw, 1.1rem)' }}
                       >
-                        <Flame size={14} /> {team.streak}x Win Streak
-                      </div>
+                        💰 FINAL WAGER
+                      </span>
                     )}
                   </div>
-                  <div
-                    className="font-display"
-                    style={{ fontSize: '1.65rem', color: 'var(--accent)', fontWeight: 700 }}
+
+                  <span
+                    style={{
+                      fontSize: 'clamp(0.82rem, 1.05vw, 1.08rem)',
+                      fontWeight: 800,
+                      color: state.phase === 'reveal' ? '#6ee7b7' : 'rgba(241, 245, 249, 0.92)',
+                      textShadow: '0 2px 8px rgba(0,0,0,0.75)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
                   >
-                    {team.score.toLocaleString()}
+                    <Zap size={16} />
+                    {state.submissions.length} / {state.teams.length} Answered
+                  </span>
+                </div>
+
+                <h2 className="tv-q-text">{q.question}</h2>
+
+                {q.options && q.options.length > 0 && (
+                  <div className="tv-options-grid">
+                    {q.options.map((opt, idx) => {
+                      const isCorrect =
+                        state.phase === 'reveal' &&
+                        q.correctAnswer?.toLowerCase() === opt.toLowerCase();
+                      const isDimmed = state.phase === 'reveal' && !isCorrect;
+                      return (
+                        <div
+                          key={opt}
+                          className={`tv-opt-lozenge opt-${idx % 4} ${isCorrect ? 'correct' : ''} ${isDimmed ? 'dimmed' : ''}`}
+                        >
+                          <span className="tv-opt-letter">{LETTERS[idx]}</span>
+                          <span>{opt}</span>
+                          {isCorrect && <span className="tv-opt-check">✓ CORRECT</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {state.phase === 'reveal' && (!q.options || q.options.length === 0) && (
+                  <div className="tv-short-answer-reveal">✓ Answer: {q.correctAnswer}</div>
+                )}
+
+                {state.phase === 'reveal' && q.answerExplanation && (
+                  <div className="tv-fact-ribbon">
+                    <strong>Did You Know?</strong>
+                    <span>{q.answerExplanation}</span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* SCOREBOARD (Every 3 Rounds) & FINAL PODIUM */}
+          {(state.phase === 'scoreboard' || state.phase === 'finished') && (
+            <section className="tv-bc-podium-wrap">
+              <div style={{ textAlign: 'center' }}>
+                <Trophy size={44} color="#fde047" />
+                <h2
+                  style={{
+                    margin: '0.6vh 0 0',
+                    fontSize: 'clamp(1.9rem, 3.2vw, 3.2rem)',
+                    textShadow: '0 4px 18px rgba(0,0,0,0.8)',
+                  }}
+                >
+                  {state.phase === 'finished'
+                    ? 'Final Podium!'
+                    : `Scoreboard — After Round ${q?.round ?? ''}`}
+                </h2>
+              </div>
+              <div className="tv-bc-podium-list">
+                {state.teams.slice(0, 6).map((team, idx) => (
+                  <div
+                    key={team.id}
+                    className={`tv-bc-podium-row tv-glass ${
+                      idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : ''
+                    }`}
+                  >
+                    <div className="tv-rank-medal">#{idx + 1}</div>
+                    <div className="tv-pod-avatar" style={{ padding: 3 }}>
+                      <AnimalAvatar avatar={team.avatar} size={50} />
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontWeight: 800,
+                          fontSize: 'clamp(1.1rem, 1.55vw, 1.65rem)',
+                          textShadow: '0 2px 10px rgba(0,0,0,0.8)',
+                        }}
+                      >
+                        {team.name}
+                      </div>
+                      {team.streak >= 2 && (
+                        <div
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontSize: 'clamp(0.78rem, 0.95vw, 0.98rem)',
+                            fontWeight: 800,
+                            color: '#fde047',
+                            textShadow: '0 1px 6px rgba(0,0,0,0.8)',
+                          }}
+                        >
+                          <Flame size={15} /> {team.streak}x Win Streak
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      className="font-display"
+                      style={{
+                        fontSize: 'clamp(1.5rem, 2.3vw, 2.4rem)',
+                        color: '#fde047',
+                        fontWeight: 700,
+                        textShadow: '0 2px 12px rgba(0,0,0,0.8)',
+                      }}
+                    >
+                      {team.score.toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </main>
+
+        {/* ROW 3: UNIFIED BROADCAST CONTESTANT PODIUM DOCK */}
+        {isQuestionFlow && state.teams.length > 0 ? (
+          <footer className="tv-podium-dock">
+            {state.teams.map((t) => {
+              const sub = state.submissions.find((s) => s.teamId === t.id);
+              const exObj =
+                EXPRESSIONS.find((e) => e.id === t.avatar.expression) ?? EXPRESSIONS[0];
+              const isReacting = Boolean(t.lastReactAt && Date.now() - t.lastReactAt < 2500);
+              const earnedPts =
+                state.phase === 'reveal' && sub?.pointsAwarded !== undefined
+                  ? sub.pointsAwarded
+                  : undefined;
+
+              return (
+                <div
+                  key={t.id}
+                  className={`tv-podium-pod tv-glass ${
+                    earnedPts !== undefined && earnedPts > 0
+                      ? 'earned'
+                      : sub
+                      ? 'buzzed'
+                      : ''
+                  } ${isReacting ? 'reacting' : ''}`}
+                >
+                  <div
+                    className="tv-pod-avatar"
+                    style={{ borderColor: t.avatar.accentColor || 'rgba(255,255,255,0.6)' }}
+                  >
+                    {isReacting && <span className="react-bubble">{exObj.emoji}</span>}
+                    <AnimalAvatar avatar={t.avatar} size={podAvatarSize} />
+                  </div>
+                  <div className="tv-pod-info">
+                    <div className="tv-pod-name">{t.name}</div>
+                    <div className="tv-pod-status">
+                      {sub ? (
+                        <span className="tv-pod-speed">⚡ {(sub.elapsedMs / 1000).toFixed(1)}s</span>
+                      ) : (
+                        <span className="tv-pod-waiting">Thinking...</span>
+                      )}
+                      {earnedPts !== undefined && (
+                        <span className={`tv-pod-pts ${earnedPts > 0 ? 'plus' : 'zero'}`}>
+                          {earnedPts > 0 ? `+${earnedPts.toLocaleString()}` : earnedPts.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          </section>
+              );
+            })}
+          </footer>
+        ) : (
+          <div style={{ height: 0 }} />
         )}
       </div>
     </ThemeStage>

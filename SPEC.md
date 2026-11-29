@@ -26,11 +26,13 @@ flowchart LR
 ## 2. Core Experience by Screen
 
 ### A. TV / Big Screen Display (`/tv/:roomCode`)
-Safe to cast to the living room TV (Chromecast, AirPlay, HDMI):
+Safe to cast to the living room TV (Chromecast, AirPlay, HDMI) with a **locked 16:9 (`100vh`) broadcast layout** so nothing ever clips off the bottom:
+- **Cinematic 35% Frosted Glass**: Background images remain clear and vibrant through a subtle edge vignette and 35% dark smoked frosted-glass panels positioned in a lower-stage broadcast composition.
 - **Lobby**: Show title, custom theme visuals/animations, giant **QR Code** + **4-letter Room Code**, and teams popping in with their **customizable Animal Avatars** (showing live expressions and accessories).
-- **Live Question**: Question text, optional **per-question unique background** (falls back to overall contest background), optional **photo, GIF, or emoji clue**, countdown timer bar, and a **live speed feed** showing who has submitted and how fast (e.g., `🦊 Team North Pole — 2.4s`, `🐻 Team Gravy — 3.1s`).
+- **Live Question**: Prominent full-width broadcast **countdown timer** (turns pulsing red at `<= 5s`), high-visibility glowing **2X Double Points / Final Wager** callout pills, optional **per-question unique background** (falls back to overall contest background), optional **photo, GIF, or emoji clue**, and sleek dark-glass answer lozenges.
+- **Unified Contestant Podium Dock**: Combines the live speed feed and live team mascots into a single compact bottom bar — showing each team's live animal mascot (with expressions & reactions), name, buzz-in speed (`⚡ 2.4s`), and revealed round points (`+1,335`).
 - **All-Answered Moment**: As soon as the final team submits, the timer freezes automatically with an animated **"All Answers In!"** celebration + chime (with optional auto-reveal toggle).
-- **Answer Reveal & Explanation**: Immediately after all answers are in (or when the Host triggers Reveal), displays the **correct answer** alongside its **Answer Explanation / Background Info** (history, fun context, or short overview), awards base + speed + automatic streak + double-points bonuses, and plays player/host celebration animations (like confetti).
+- **Answer Reveal & Explanation**: Displays the glowing emerald/gold **correct answer** alongside a compact gold-accented **"Did You Know?"** explanation ribbon, awards base + speed + automatic streak + double-points bonuses, and plays player/host celebration animations (like confetti).
 - **Scoreboard Cadence**: Automatically displays the full animated **TV Scoreboard every 3 rounds** (or anytime the Host clicks "Show Scoreboard").
 - **Suspense Hold → Final Podium**: After the last question's reveal, displays a suspenseful **"Drumroll Please — Finalizing Results..."** screen while Stella completes her **Host Final Review**, then unveils the **Final Podium** when she clicks **Publish Final Podium!**.
 - **Audio Output**: All game-show sound effects and Stella's **Host Soundboard** triggers play directly through the TV speakers.
@@ -38,6 +40,7 @@ Safe to cast to the living room TV (Chromecast, AirPlay, HDMI):
 ### B. Host Controller (`/host`)
 Protected by a **Host PIN** (so players can't peek):
 - **Game Controls**: Start, Next Question, **Pause Timer**, **+15s Add Time**, Reveal Answer, Show Scoreboard, Skip, **Lock Room**, **Auto-Reveal when all answers are in** toggle, and **⏮️ Review Prior Question** (jump back to any previously revealed question + answers across TV & phones, then **Resume Live Show** right where you left off).
+- **Final Wager Review & Override Gate**: Wager rounds hold on the wager screen (never auto-starting the question) so Stella can review every team's bet, directly **Set/Override** any team's wager amount, or **Unlock** a team's bet so they can re-submit on their phone before clicking **Show Final Question & Start Timer**.
 - **Deck & Theme Switching**: Pick any Question Deck tab loaded from the Master Google Sheet and pair it with any Theme from the `Themes` tab.
 - **Live Intel**: Sees the correct answer, explanation/host notes, and every team's live submission status + answer text + response time.
 - **Short-Answer Grading**: Quick **Correct / Partial / Wrong** buttons for each team's typed response before finalizing scores.

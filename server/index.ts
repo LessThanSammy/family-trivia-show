@@ -898,6 +898,26 @@ io.on('connection', (socket) => {
     }
   );
 
+  socket.on(
+    'host_set_wager',
+    (payload: { roomCode: string; teamId: string; amount: number }) => {
+      const code = payload.roomCode.toUpperCase();
+      if (engine.setHostWager(code, payload.teamId, payload.amount)) {
+        broadcastRoom(code);
+      }
+    }
+  );
+
+  socket.on(
+    'host_clear_wager',
+    (payload: { roomCode: string; teamId: string }) => {
+      const code = payload.roomCode.toUpperCase();
+      if (engine.clearHostWager(code, payload.teamId)) {
+        broadcastRoom(code);
+      }
+    }
+  );
+
   socket.on('publish_final_podium', (payload: { roomCode: string }) => {
     const code = payload.roomCode.toUpperCase();
     if (engine.publishFinalPodium(code)) {

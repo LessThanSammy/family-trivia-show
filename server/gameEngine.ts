@@ -472,13 +472,27 @@ export class GameEngine {
     const maxWager = Math.max(500, team.score);
     const clean = Math.max(0, Math.min(maxWager, Math.round(amount)));
     room.wagers.set(teamId, clean);
-
-    const activeTeams = Array.from(room.teams.values()).filter((t) => t.connected || t.isBot);
-    if (activeTeams.length > 0 && activeTeams.every((t) => room.wagers.has(t.id))) {
-      const q = room.questions[room.currentQuestionIndex];
-      if (q) this.beginActiveQuestion(room, q);
-    }
+    // Hold in 'wager' phase so the Host can review, adjust, or clear any wagers before starting the question
     return { ok: true };
+  }
+
+  setHostWager(roomCode: string, teamId: string, amount: number): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room || room.phase !== 'wager') return false;
+    if (!room.teams.has(teamId)) return false;
+    const numeric = Number(amount);
+    if (!Number.isFinite(numeric)) return false;
+    const clean = Math.max(0, Math.round(numeric));
+    room.wagers.set(teamId, clean);
+    return true;
+  }
+
+  clearHostWager(roomCode: string, teamId: string): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room || room.phase !== 'wager') return false;
+    if (!room.teams.has(teamId)) return false;
+    room.wagers.delete(teamId);
+    return true;
   }
 
   private beginActiveQuestion(room: InternalRoom, q: Question): InternalRoom {
