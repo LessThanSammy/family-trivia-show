@@ -12,5 +12,7 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: MASTER_SHEET_URL
+        sync: false
       - key: ALLOWED_IPS
         sync: false

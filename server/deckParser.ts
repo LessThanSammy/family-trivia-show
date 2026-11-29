@@ -1,24 +1,13 @@
 import * as XLSX from 'xlsx';
-import type { Question, QuestionType, RoomSettings } from '../shared/types.js';
+import type { Question, QuestionType, ThemeConfig } from '../shared/types.js';
 import { SAMPLE_CHRISTMAS_DECK } from './sampleDeck.js';
 
-export interface ParsedDeck {
+export interface ParsedWorkbook {
+  themes: ThemeConfig[];
+  decks: Record<string, Question[]>;
+  deckNames: string[];
+  selectedDeckName: string;
   questions: Question[];
-  settings: Partial<RoomSettings>;
-  themeOverride?: Partial<{
-    name: string;
-    showTitle: string;
-    subtitle: string;
-    logoEmoji: string;
-    logoImageUrl: string;
-    backgroundImageUrl: string;
-    bgPrimary: string;
-    accent: string;
-    accentSecondary: string;
-    fontDisplay: string;
-    backgroundStyle: 'snow' | 'leaves' | 'confetti' | 'warm-studio';
-    teamColors: string[];
-  }>;
 }
 
 function toBool(v: unknown): boolean {
@@ -40,60 +29,76 @@ export function extractGoogleSheetId(input: string): string | null {
   return match ? match[1] : null;
 }
 
-export function parseWorkbookBuffer(buffer: Buffer): ParsedDeck {
-  const wb = XLSX.read(buffer, { type: 'buffer' });
-  const settings: Partial<RoomSettings> = {};
-  const themeOverride: NonNullable<ParsedDeck['themeOverride']> = {};
-
-  // Optional Settings tab (carries game rules + durable Theme config!)
-  const settingsSheetName = wb.SheetNames.find((n) => n.toLowerCase() === 'settings');
-  if (settingsSheetName) {
-    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[settingsSheetName]);
-    for (const row of rows) {
-      const key = String(row.key ?? row.setting ?? Object.values(row)[0] ?? '')
-        .trim()
-        .toLowerCase();
-      const val = row.value ?? Object.values(row)[1];
-      const strVal = String(val ?? '').trim();
-      if (!key || !strVal) continue;
-      if (key === 'theme_name' || key === 'theme_id') {
-        settings.themeId = strVal.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
-        themeOverride.name = strVal;
-      }
-      if (key === 'scoreboard_every_n_rounds') {
-        const n = Number(val);
-        if (Number.isFinite(n) && n > 0) settings.scoreboardEveryNRounds = Math.round(n);
-      }
-      if (key === 'auto_reveal_when_all_answered') settings.autoRevealWhenAllIn = toBool(val);
-      if (key === 'enable_speed_bonus') settings.enableSpeedBonus = toBool(val);
-      if (key === 'enable_streaks') settings.enableStreaks = toBool(val);
-      if (key === 'show_title') themeOverride.showTitle = strVal;
-      if (key === 'subtitle') themeOverride.subtitle = strVal;
-      if (key === 'logo_emoji') themeOverride.logoEmoji = strVal;
-      if (key === 'logo_image_url') themeOverride.logoImageUrl = strVal;
-      if (key === 'overall_background') themeOverride.backgroundImageUrl = strVal;
-      if (key === 'bg_primary') themeOverride.bgPrimary = strVal;
-      if (key === 'accent') themeOverride.accent = strVal;
-      if (key === 'accent_secondary') themeOverride.accentSecondary = strVal;
-      if (key === 'font_display') themeOverride.fontDisplay = strVal;
-      if (key === 'background_style' && ['snow', 'leaves', 'confetti', 'warm-studio'].includes(strVal)) {
-        themeOverride.backgroundStyle = strVal as 'snow' | 'leaves' | 'confetti' | 'warm-studio';
-      }
-      if (key === 'team_colors') {
-        const cols = strVal.split(',').map((c) => c.trim()).filter(Boolean);
-        if (cols.length >= 2) themeOverride.teamColors = cols;
-      }
-    }
+async function fetchGoogleSheetBuffer(sheetUrl: string): Promise<Buffer> {
+  const id = extractGoogleSheetId(sheetUrl);
+  if (!id) {
+    throw new Error('Invalid Google Sheets URL. Copy the full link containing /spreadsheets/d/<ID>.');
   }
+  const exportUrl = `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`;
+  const resp = await fetch(exportUrl, { signal: AbortSignal.timeout(10000) });
+  if (!resp.ok) {
+    throw new Error(
+      `Could not download Google Sheet (HTTP ${resp.status}). Make sure sharing is set to "Anyone with the link can view".`
+    );
+  }
+  return Buffer.from(await resp.arrayBuffer());
+}
 
-  // Questions tab (or first sheet if CSV / single-tab workbook)
-  const qSheetName =
-    wb.SheetNames.find((n) => n.toLowerCase() === 'questions') ?? wb.SheetNames[0];
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[qSheetName]);
+function parseThemesSheet(sheet: XLSX.WorkSheet): ThemeConfig[] {
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
+  const themes: ThemeConfig[] = [];
 
+  rawRows.forEach((raw) => {
+    const r: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      r[k.trim().toLowerCase().replace(/\s+/g, '_')] = v;
+    }
+    const name = String(r.theme_name ?? r.name ?? '').trim();
+    const rawId = String(r.theme_id ?? r.id ?? '').trim();
+    if (!name && !rawId) return;
+
+    const id = (rawId || name).toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+    const bgStyleRaw = String(r.background_style ?? 'warm-studio').trim();
+    const backgroundStyle: ThemeConfig['backgroundStyle'] =
+      bgStyleRaw === 'snow' || bgStyleRaw === 'leaves' || bgStyleRaw === 'confetti' || bgStyleRaw === 'warm-studio'
+        ? bgStyleRaw
+        : 'warm-studio';
+
+    const teamColors = String(r.team_colors ?? '')
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    themes.push({
+      id,
+      name: name || id,
+      showTitle: String(r.show_title ?? name ?? 'Family Trivia Show').trim(),
+      subtitle: String(r.subtitle ?? 'Family Trivia Night').trim(),
+      logoEmoji: String(r.logo_emoji ?? '✨').trim(),
+      logoImageUrl: String(r.logo_image_url ?? '').trim() || undefined,
+      backgroundImageUrl: String(r.contest_background_url ?? r.overall_background ?? '').trim() || undefined,
+      bgPrimary: String(r.bg_primary ?? '#16324f').trim(),
+      bgSurface: String(r.bg_surface ?? '#20456b').trim(),
+      bgCard: String(r.bg_card ?? '#fffdf9').trim(),
+      textPrimary: String(r.text_primary ?? '#1c2420').trim(),
+      textMuted: String(r.text_muted ?? '#56645c').trim(),
+      accent: String(r.accent ?? '#e85d4a').trim(),
+      accentSecondary: String(r.accent_secondary ?? '#f2b705').trim(),
+      fontDisplay: String(r.font_display ?? "'Fredoka', sans-serif").trim(),
+      backgroundStyle,
+      teamColors: teamColors.length >= 2 ? teamColors : ['#e85d4a', '#0284c7', '#f2b705', '#10b981'],
+      isCustom: !['christmas', 'thanksgiving', 'birthday', 'classic'].includes(id),
+    });
+  });
+
+  return themes;
+}
+
+function parseQuestionsSheet(sheet: XLSX.WorkSheet): Question[] {
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
   const questions: Question[] = [];
+
   rawRows.forEach((raw, idx) => {
-    // Normalize header keys to lowercase snake_case
     const r: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(raw)) {
       r[k.trim().toLowerCase().replace(/\s+/g, '_')] = v;
@@ -138,57 +143,145 @@ export function parseWorkbookBuffer(buffer: Buffer): ParsedDeck {
     });
   });
 
-  if (questions.length === 0) {
-    throw new Error('No valid questions found. Make sure columns include "question" and "correct_answer".');
+  return questions;
+}
+
+/**
+ * Option A Master Workbook Parser:
+ * - Reads a `Themes` tab (1 row per theme) if present.
+ * - Reads EVERY other tab containing valid questions as a selectable Question Deck!
+ * - Also works seamlessly with standalone single-tab Questions spreadsheets / CSVs.
+ */
+export function parseWorkbookBuffer(buffer: Buffer, preferredDeckName?: string): ParsedWorkbook {
+  const wb = XLSX.read(buffer, { type: 'buffer' });
+  let themes: ThemeConfig[] = [];
+  const decks: Record<string, Question[]> = {};
+  const deckNames: string[] = [];
+
+  for (const sheetName of wb.SheetNames) {
+    const lower = sheetName.trim().toLowerCase();
+    if (lower === 'themes' || lower === 'theme' || lower === 'settings') {
+      const parsedThemes = parseThemesSheet(wb.Sheets[sheetName]);
+      if (parsedThemes.length > 0) {
+        themes = themes.concat(parsedThemes);
+        continue;
+      }
+    }
+    const qs = parseQuestionsSheet(wb.Sheets[sheetName]);
+    if (qs.length > 0) {
+      decks[sheetName] = qs;
+      deckNames.push(sheetName);
+    }
   }
 
+  if (deckNames.length === 0 && themes.length === 0) {
+    throw new Error(
+      'No valid Themes or Question tabs found. Question tabs need "question" and "correct_answer" columns.'
+    );
+  }
+
+  const selectedDeckName =
+    (preferredDeckName && decks[preferredDeckName] ? preferredDeckName : deckNames[0]) ?? '';
+  const questions = selectedDeckName ? decks[selectedDeckName] : [];
+
   return {
+    themes,
+    decks,
+    deckNames,
+    selectedDeckName,
     questions,
-    settings,
-    themeOverride: Object.keys(themeOverride).length > 0 ? themeOverride : undefined,
   };
 }
 
-export async function fetchGoogleSheetDeck(sheetUrl: string): Promise<ParsedDeck> {
-  const id = extractGoogleSheetId(sheetUrl);
-  if (!id) {
-    throw new Error('Invalid Google Sheets URL. Copy the full link containing /spreadsheets/d/<ID>.');
-  }
-  const exportUrl = `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`;
-  const resp = await fetch(exportUrl, { signal: AbortSignal.timeout(10000) });
-  if (!resp.ok) {
-    throw new Error(
-      `Could not download Google Sheet (HTTP ${resp.status}). Make sure sharing is set to "Anyone with the link can view".`
-    );
-  }
-  const arrayBuf = await resp.arrayBuffer();
-  return parseWorkbookBuffer(Buffer.from(arrayBuf));
+export async function fetchGoogleSheetDeck(
+  sheetUrl: string,
+  preferredDeckName?: string
+): Promise<ParsedWorkbook> {
+  const buf = await fetchGoogleSheetBuffer(sheetUrl);
+  return parseWorkbookBuffer(buf, preferredDeckName);
 }
 
-export function buildStarterTemplateBuffer(): Buffer {
+const SAMPLE_FAMILY_CLASSICS_ROWS = [
+  {
+    round: 1,
+    type: 'multiple_choice',
+    question: 'Which planet in our solar system has the most moons?',
+    media: '🪐',
+    option_a: 'Jupiter',
+    option_b: 'Saturn',
+    option_c: 'Uranus',
+    option_d: 'Neptune',
+    correct_answer: 'Saturn',
+    answer_explanation: 'Saturn leads the solar system with over 140 confirmed moons, including Titan and Enceladus!',
+    timer_sec: 25,
+    double_points: 'FALSE',
+    final_wager: 'FALSE',
+    question_background: '',
+    host_note: 'Science warm-up!',
+    family_insider: 'FALSE',
+  },
+  {
+    round: 2,
+    type: 'true_false',
+    question: 'True or False: Octopuses have three hearts.',
+    media: '🐙',
+    option_a: 'True',
+    option_b: 'False',
+    option_c: '',
+    option_d: '',
+    correct_answer: 'True',
+    answer_explanation: 'Two hearts pump blood to the gills, and a third pumps it to the rest of the body!',
+    timer_sec: 20,
+    double_points: 'FALSE',
+    final_wager: 'FALSE',
+    question_background: '',
+    host_note: 'Fun ocean fact!',
+    family_insider: 'FALSE',
+  },
+  {
+    round: 3,
+    type: 'short_answer',
+    question: 'What is our family’s favorite Friday night dinner?',
+    media: '🍕',
+    option_a: '',
+    option_b: '',
+    option_c: '',
+    option_d: '',
+    correct_answer: 'Pizza',
+    answer_explanation: 'Marked as a Family Insider question so AI Fact-Check skips it!',
+    timer_sec: 30,
+    double_points: 'TRUE',
+    final_wager: 'FALSE',
+    question_background: '',
+    host_note: 'Customize this with your own family lore!',
+    family_insider: 'TRUE',
+  },
+];
+
+export function buildMasterTemplateBuffer(themes: ThemeConfig[]): Buffer {
   const wb = XLSX.utils.book_new();
 
-  const settingsData = [
-    { key: 'show_title', value: "Stella's Christmas Trivia" },
-    { key: 'subtitle', value: 'Cozy Holiday Family Showdown' },
-    { key: 'theme_name', value: 'christmas' },
-    { key: 'logo_emoji', value: '🎄' },
-    { key: 'logo_image_url', value: '' },
-    { key: 'overall_background', value: '' },
-    { key: 'bg_primary', value: '#132a1e' },
-    { key: 'accent', value: '#c8342b' },
-    { key: 'accent_secondary', value: '#d99b26' },
-    { key: 'background_style', value: 'snow' },
-    { key: 'team_colors', value: '#15803d,#c8342b,#f3f4f6,#94a3b8,#d99b26' },
-    { key: 'scoreboard_every_n_rounds', value: 3 },
-    { key: 'auto_reveal_when_all_answered', value: 'TRUE' },
-    { key: 'enable_speed_bonus', value: 'TRUE' },
-    { key: 'enable_streaks', value: 'TRUE' },
-  ];
-  const wsSettings = XLSX.utils.json_to_sheet(settingsData);
-  XLSX.utils.book_append_sheet(wb, wsSettings, 'Settings');
+  // Tab 1: Reusable Themes Library (1 row per theme)
+  const themeRows = themes.map((t) => ({
+    theme_id: t.id,
+    theme_name: t.name,
+    show_title: t.showTitle,
+    subtitle: t.subtitle,
+    logo_emoji: t.logoEmoji,
+    logo_image_url: t.logoImageUrl ?? '',
+    contest_background_url: t.backgroundImageUrl ?? '',
+    bg_primary: t.bgPrimary,
+    bg_surface: t.bgSurface,
+    accent: t.accent,
+    accent_secondary: t.accentSecondary,
+    font_display: t.fontDisplay ?? "'Fredoka', sans-serif",
+    background_style: t.backgroundStyle,
+    team_colors: t.teamColors.join(','),
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(themeRows), 'Themes');
 
-  const qData = SAMPLE_CHRISTMAS_DECK.map((q) => ({
+  // Tab 2: Sample Question Deck #1
+  const xmasRows = SAMPLE_CHRISTMAS_DECK.map((q) => ({
     round: q.round,
     type: q.type,
     question: q.question,
@@ -206,8 +299,16 @@ export function buildStarterTemplateBuffer(): Buffer {
     host_note: q.hostNote ?? '',
     family_insider: q.familyInsider ? 'TRUE' : 'FALSE',
   }));
-  const wsQuestions = XLSX.utils.json_to_sheet(qData);
-  XLSX.utils.book_append_sheet(wb, wsQuestions, 'Questions');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(xmasRows), 'Christmas 2026');
+
+  // Tab 3: Sample Question Deck #2
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.json_to_sheet(SAMPLE_FAMILY_CLASSICS_ROWS),
+    'Family Classics'
+  );
 
   return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
 }
+
+

@@ -6,12 +6,12 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { GameEngine } from './gameEngine.js';
 import {
-  buildStarterTemplateBuffer,
+  buildMasterTemplateBuffer,
   fetchGoogleSheetDeck,
   parseWorkbookBuffer,
 } from './deckParser.js';
 import { factCheckQuestions } from './factChecker.js';
-import type { AvatarConfig, ExpressionType, RoomSettings } from '../shared/types.js';
+import type { AvatarConfig, ExpressionType, Question, RoomSettings } from '../shared/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,6 +50,29 @@ const engine = new GameEngine(
   }
 );
 
+// Option A Master Workbook cache: stores all selectable Question Deck tabs from Stella's Master Google Sheet
+let loadedDecks: Record<string, Question[]> = {};
+
+async function syncMasterSheetOnBoot() {
+  const masterUrl = (process.env.MASTER_SHEET_URL ?? '').trim();
+  if (!masterUrl) return;
+  try {
+    const parsed = await fetchGoogleSheetDeck(masterUrl);
+    if (parsed.themes.length > 0) {
+      engine.themeStore.importThemes(parsed.themes);
+    }
+    if (parsed.deckNames.length > 0) {
+      loadedDecks = { ...parsed.decks };
+    }
+    console.log(
+      `[master-sheet] Auto-loaded ${parsed.themes.length} themes & ${parsed.deckNames.length} decks (${parsed.deckNames.join(', ')})`
+    );
+  } catch (err) {
+    console.warn('[master-sheet] Startup sync skipped:', err instanceof Error ? err.message : err);
+  }
+}
+void syncMasterSheetOnBoot();
+
 function broadcastRoom(roomCode: string) {
   const room = engine.getRoom(roomCode);
   if (!room) return;
@@ -72,29 +95,71 @@ app.post('/api/host/auth', (req, res) => {
 });
 
 app.get('/api/template.xlsx', (_req, res) => {
-  const buf = buildStarterTemplateBuffer();
+  const buf = buildMasterTemplateBuffer(engine.themeStore.listThemes());
   res.setHeader(
     'Content-Type',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   );
-  res.setHeader('Content-Disposition', 'attachment; filename="family-trivia-template.xlsx"');
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="family-trivia-master-template.xlsx"'
+  );
   res.send(buf);
+});
+
+app.get('/api/decks', (_req, res) => {
+  res.json({ ok: true, deckNames: Object.keys(loadedDecks) });
+});
+
+app.post('/api/decks/select', async (req, res) => {
+  const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+  const deckName = String(req.body?.deckName ?? '').trim();
+  const qs = loadedDecks[deckName];
+  if (!qs || qs.length === 0) {
+    res.status(404).json({ ok: false, error: `Deck "${deckName}" not found.` });
+    return;
+  }
+  if (roomCode && engine.loadDeck(roomCode, qs)) {
+    broadcastRoom(roomCode);
+  }
+  const factCheck = await factCheckQuestions(qs);
+  res.json({
+    ok: true,
+    selectedDeckName: deckName,
+    deckNames: Object.keys(loadedDecks),
+    count: qs.length,
+    questions: qs,
+    factCheck,
+  });
 });
 
 app.post('/api/decks/import-sheet', async (req, res) => {
   try {
     const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
     const url = String(req.body?.url ?? '').trim();
-    const parsed = await fetchGoogleSheetDeck(url);
-    if (roomCode && engine.loadDeck(roomCode, parsed.questions, parsed.settings)) {
-      if (parsed.themeOverride) {
-        const base = engine.themeStore.getTheme(parsed.settings.themeId ?? 'christmas');
-        engine.saveAndApplyTheme(roomCode, { ...base, ...parsed.themeOverride, id: parsed.settings.themeId ?? base.id });
-      }
-      broadcastRoom(roomCode);
+    const deckName = String(req.body?.deckName ?? '').trim() || undefined;
+    const parsed = await fetchGoogleSheetDeck(url, deckName);
+    const themesLoaded = parsed.themes.length > 0 ? engine.themeStore.importThemes(parsed.themes) : 0;
+    if (parsed.deckNames.length > 0) {
+      loadedDecks = { ...loadedDecks, ...parsed.decks };
     }
-    const factCheck = await factCheckQuestions(parsed.questions);
-    res.json({ ok: true, count: parsed.questions.length, questions: parsed.questions, factCheck });
+    if (roomCode && parsed.questions.length > 0) {
+      engine.loadDeck(roomCode, parsed.questions);
+    }
+    if (roomCode) broadcastRoom(roomCode);
+    const factCheck =
+      parsed.questions.length > 0
+        ? await factCheckQuestions(parsed.questions)
+        : { usedGemini: false, items: [] };
+    res.json({
+      ok: true,
+      themesLoaded,
+      deckNames: Object.keys(loadedDecks),
+      selectedDeckName: parsed.selectedDeckName,
+      count: parsed.questions.length,
+      questions: parsed.questions,
+      factCheck,
+    });
   } catch (err) {
     res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Import failed' });
   }
@@ -104,17 +169,30 @@ app.post('/api/decks/import-file', async (req, res) => {
   try {
     const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
     const base64 = String(req.body?.base64 ?? '');
+    const deckName = String(req.body?.deckName ?? '').trim() || undefined;
     if (!base64) throw new Error('No file data provided.');
-    const parsed = parseWorkbookBuffer(Buffer.from(base64, 'base64'));
-    if (roomCode && engine.loadDeck(roomCode, parsed.questions, parsed.settings)) {
-      if (parsed.themeOverride) {
-        const base = engine.themeStore.getTheme(parsed.settings.themeId ?? 'christmas');
-        engine.saveAndApplyTheme(roomCode, { ...base, ...parsed.themeOverride, id: parsed.settings.themeId ?? base.id });
-      }
-      broadcastRoom(roomCode);
+    const parsed = parseWorkbookBuffer(Buffer.from(base64, 'base64'), deckName);
+    const themesLoaded = parsed.themes.length > 0 ? engine.themeStore.importThemes(parsed.themes) : 0;
+    if (parsed.deckNames.length > 0) {
+      loadedDecks = { ...loadedDecks, ...parsed.decks };
     }
-    const factCheck = await factCheckQuestions(parsed.questions);
-    res.json({ ok: true, count: parsed.questions.length, questions: parsed.questions, factCheck });
+    if (roomCode && parsed.questions.length > 0) {
+      engine.loadDeck(roomCode, parsed.questions);
+    }
+    if (roomCode) broadcastRoom(roomCode);
+    const factCheck =
+      parsed.questions.length > 0
+        ? await factCheckQuestions(parsed.questions)
+        : { usedGemini: false, items: [] };
+    res.json({
+      ok: true,
+      themesLoaded,
+      deckNames: Object.keys(loadedDecks),
+      selectedDeckName: parsed.selectedDeckName,
+      count: parsed.questions.length,
+      questions: parsed.questions,
+      factCheck,
+    });
   } catch (err) {
     res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'File parse failed' });
   }

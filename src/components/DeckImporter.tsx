@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -33,11 +33,49 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [usedGemini, setUsedGemini] = useState(false);
+  const [deckNames, setDeckNames] = useState<string[]>([]);
+  const [selectedDeckName, setSelectedDeckName] = useState('');
   const [checkedQuestions, setCheckedQuestions] = useState<Question[]>([]);
   const [factItems, setFactItems] = useState<FactCheckItem[]>([]);
   const [resolvedIds, setResolvedIds] = useState<Record<string, 'accepted' | 'kept'>>({});
 
+  useEffect(() => {
+    if (!open) return;
+    fetch('/api/decks')
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.deckNames)) setDeckNames(d.deckNames);
+      })
+      .catch(() => {});
+  }, [open]);
+
   if (!open) return null;
+
+  const handleSelectDeck = async (deckName: string) => {
+    setLoading(true);
+    setError('');
+    setStatusMsg('');
+    try {
+      const resp = await fetch('/api/decks/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomCode, deckName }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error ?? 'Failed to switch deck');
+      setSelectedDeckName(data.selectedDeckName ?? deckName);
+      if (Array.isArray(data.deckNames)) setDeckNames(data.deckNames);
+      setCheckedQuestions(data.questions ?? []);
+      setFactItems(data.factCheck?.items ?? []);
+      setUsedGemini(Boolean(data.factCheck?.usedGemini));
+      setResolvedIds({});
+      setStatusMsg(`Switched to "${deckName}" (${data.count} questions)!`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Deck switch failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleImportSheet = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,11 +91,17 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
       });
       const data = await resp.json();
       if (!resp.ok || !data.ok) throw new Error(data.error ?? 'Failed to import Google Sheet');
+      if (Array.isArray(data.deckNames)) setDeckNames(data.deckNames);
+      setSelectedDeckName(data.selectedDeckName ?? '');
       setCheckedQuestions(data.questions ?? []);
       setFactItems(data.factCheck?.items ?? []);
       setUsedGemini(Boolean(data.factCheck?.usedGemini));
       setResolvedIds({});
-      setStatusMsg(`Loaded ${data.count} questions from Google Sheets!`);
+      const parts: string[] = [];
+      if (data.themesLoaded) parts.push(`${data.themesLoaded} themes`);
+      if (data.count) parts.push(`${data.count} questions from "${data.selectedDeckName || 'Sheet'}"`);
+      if ((data.deckNames?.length ?? 0) > 1) parts.push(`${data.deckNames.length} decks available`);
+      setStatusMsg(`Loaded ${parts.join(' • ')}!`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Import failed');
     } finally {
@@ -85,6 +129,8 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
       });
       const data = await resp.json();
       if (!resp.ok || !data.ok) throw new Error(data.error ?? 'Failed to parse spreadsheet');
+      if (Array.isArray(data.deckNames)) setDeckNames(data.deckNames);
+      setSelectedDeckName(data.selectedDeckName ?? '');
       setCheckedQuestions(data.questions ?? []);
       setFactItems(data.factCheck?.items ?? []);
       setUsedGemini(Boolean(data.factCheck?.usedGemini));
@@ -147,14 +193,14 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
           <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FileSpreadsheet size={22} /> Load Trivia Deck &amp; AI Fact-Check
+            <FileSpreadsheet size={22} /> Master Google Sheet &amp; AI Fact-Check
           </h2>
           <button type="button" className="btn btn-light btn-sm" onClick={onClose}>
             <X size={16} /> Close
           </button>
         </div>
 
-        {/* Starter Template Download */}
+        {/* Master Starter Template Download */}
         <div
           style={{
             display: 'flex',
@@ -168,18 +214,18 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
           }}
         >
           <div style={{ fontSize: '0.88rem' }}>
-            <strong>Need the spreadsheet template?</strong> Download the starter Excel file, upload
-            it to Google Drive, and edit your questions!
+            <strong>Master Google Sheet Template:</strong> Includes 1 reusable <code>Themes</code> tab
+            + multiple selectable Question Deck tabs (<code>Christmas 2026</code>, <code>Family Classics</code>).
           </div>
           <a href="/api/template.xlsx" className="btn btn-secondary btn-sm">
-            <Download size={15} /> Download Template (.xlsx)
+            <Download size={15} /> Download Master Template (.xlsx)
           </a>
         </div>
 
-        {/* Paste Google Sheet URL */}
+        {/* Paste Master Google Sheet URL */}
         <form onSubmit={handleImportSheet} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label style={{ fontWeight: 700, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <LinkIcon size={15} /> Paste Google Sheet Link (Shared as “Anyone with the link can view”)
+            <LinkIcon size={15} /> Paste Master Google Sheet Link (Shared as “Anyone with the link can view”)
           </label>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
@@ -189,10 +235,41 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
               placeholder="https://docs.google.com/spreadsheets/d/..."
             />
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Loading...' : 'Import & Fact-Check'}
+              {loading ? 'Loading...' : 'Sync Sheet'}
             </button>
           </div>
         </form>
+
+        {/* Question Deck Switcher (every non-Themes tab in the Master Sheet) */}
+        {deckNames.length > 0 && (
+          <div
+            style={{
+              background: '#f7f1e7',
+              padding: '10px 14px',
+              borderRadius: 12,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <strong style={{ fontSize: '0.86rem' }}>
+              Choose Question Deck Tab ({deckNames.length} available):
+            </strong>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {deckNames.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={loading}
+                  className={`btn btn-sm ${selectedDeckName === name ? 'btn-primary' : 'btn-light'}`}
+                  onClick={() => handleSelectDeck(name)}
+                >
+                  📋 {name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Or Upload File / Fact-Check Current */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
