@@ -163,6 +163,35 @@ export class GameEngine {
     return true;
   }
 
+  loadDeck(roomCode: string, questions: Question[], settings?: Partial<RoomSettings>): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room || questions.length === 0) return false;
+    room.questions = questions.map((q) => ({ ...q }));
+    room.currentQuestionIndex = -1;
+    room.phase = 'lobby';
+    room.submissions.clear();
+    room.wagers.clear();
+    if (settings) {
+      room.settings = { ...room.settings, ...settings };
+    }
+    return true;
+  }
+
+  applyFactCheckFix(
+    roomCode: string,
+    questionId: string,
+    suggestedAnswer?: string,
+    suggestedExplanation?: string
+  ): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room) return false;
+    const q = room.questions.find((x) => x.id === questionId);
+    if (!q) return false;
+    if (suggestedAnswer) q.correctAnswer = suggestedAnswer;
+    if (suggestedExplanation) q.answerExplanation = suggestedExplanation;
+    return true;
+  }
+
   getTakenAnimals(room: InternalRoom): Record<string, string> {
     const taken: Record<string, string> = {};
     for (const team of room.teams.values()) {
@@ -206,6 +235,10 @@ export class GameEngine {
       existing.connected = true;
       room.socketToTeamId.set(socketId, existing.id);
       return { team: existing };
+    }
+
+    if (room.settings.roomLocked) {
+      return { error: 'This room is locked by the Host — no new teams can join.' };
     }
 
     for (const other of room.teams.values()) {

@@ -5,6 +5,12 @@ import { fileURLToPath } from 'url';
 import cors from 'cors';
 import { Server } from 'socket.io';
 import { GameEngine } from './gameEngine.js';
+import {
+  buildStarterTemplateBuffer,
+  fetchGoogleSheetDeck,
+  parseWorkbookBuffer,
+} from './deckParser.js';
+import { factCheckQuestions } from './factChecker.js';
 import type { AvatarConfig, ExpressionType, RoomSettings } from '../shared/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -12,7 +18,24 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '12mb' }));
+
+// Optional IP allowlist when ALLOWED_IPS env var is configured (e.g. "73.12.34.56,127.0.0.1")
+const allowedIps = (process.env.ALLOWED_IPS ?? '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+if (allowedIps.length > 0) {
+  app.use((req, res, next) => {
+    const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+    const ip = forwarded || req.socket.remoteAddress || '';
+    if (allowedIps.some((allowed) => ip.includes(allowed))) {
+      next();
+      return;
+    }
+    res.status(403).send('Access restricted to approved home IP addresses.');
+  });
+}
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -36,6 +59,68 @@ function broadcastRoom(roomCode: string) {
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, app: 'family-trivia-show' });
+});
+
+app.post('/api/host/auth', (req, res) => {
+  const expectedPin = (process.env.HOST_PIN ?? '1234').trim();
+  const submitted = String(req.body?.pin ?? '').trim();
+  if (!expectedPin || submitted === expectedPin) {
+    res.json({ ok: true });
+    return;
+  }
+  res.status(401).json({ ok: false, error: 'Incorrect Host PIN.' });
+});
+
+app.get('/api/template.xlsx', (_req, res) => {
+  const buf = buildStarterTemplateBuffer();
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  res.setHeader('Content-Disposition', 'attachment; filename="family-trivia-template.xlsx"');
+  res.send(buf);
+});
+
+app.post('/api/decks/import-sheet', async (req, res) => {
+  try {
+    const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+    const url = String(req.body?.url ?? '').trim();
+    const parsed = await fetchGoogleSheetDeck(url);
+    if (roomCode && engine.loadDeck(roomCode, parsed.questions, parsed.settings)) {
+      broadcastRoom(roomCode);
+    }
+    const factCheck = await factCheckQuestions(parsed.questions);
+    res.json({ ok: true, count: parsed.questions.length, questions: parsed.questions, factCheck });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Import failed' });
+  }
+});
+
+app.post('/api/decks/import-file', async (req, res) => {
+  try {
+    const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+    const base64 = String(req.body?.base64 ?? '');
+    if (!base64) throw new Error('No file data provided.');
+    const parsed = parseWorkbookBuffer(Buffer.from(base64, 'base64'));
+    if (roomCode && engine.loadDeck(roomCode, parsed.questions, parsed.settings)) {
+      broadcastRoom(roomCode);
+    }
+    const factCheck = await factCheckQuestions(parsed.questions);
+    res.json({ ok: true, count: parsed.questions.length, questions: parsed.questions, factCheck });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'File parse failed' });
+  }
+});
+
+app.post('/api/decks/factcheck', async (req, res) => {
+  const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+  const room = engine.getRoom(roomCode);
+  if (!room) {
+    res.status(404).json({ ok: false, error: 'Room not found' });
+    return;
+  }
+  const factCheck = await factCheckQuestions(room.questions);
+  res.json({ ok: true, questions: room.questions, factCheck });
 });
 
 app.get('/api/themes', (_req, res) => {
@@ -416,6 +501,28 @@ io.on('connection', (socket) => {
       broadcastRoom(code);
     }
   });
+
+  socket.on(
+    'apply_factcheck_fix',
+    (payload: {
+      roomCode: string;
+      questionId: string;
+      suggestedAnswer?: string;
+      suggestedExplanation?: string;
+    }) => {
+      const code = payload.roomCode.toUpperCase();
+      if (
+        engine.applyFactCheckFix(
+          code,
+          payload.questionId,
+          payload.suggestedAnswer,
+          payload.suggestedExplanation
+        )
+      ) {
+        broadcastRoom(code);
+      }
+    }
+  );
 
   socket.on('disconnect', () => {
     const code = engine.handleDisconnect(socket.id);

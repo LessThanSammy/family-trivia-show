@@ -162,6 +162,7 @@ export interface RoomSettings {
   enableSpeedBonus: boolean;
   enableStreaks: boolean;
   chatEnabled: boolean;
+  roomLocked?: boolean;
   customThemeColors?: string[];
 }
 

@@ -6,6 +6,8 @@ import {
   Clock,
   ExternalLink,
   Eye,
+  FileSpreadsheet,
+  Lock,
   MessageSquare,
   Pause,
   Play,
@@ -13,12 +15,14 @@ import {
   SkipForward,
   Trash2,
   Trophy,
+  Unlock,
   Volume2,
 } from 'lucide-react';
 import { createGameSocket } from '../lib/socket.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
 import { ThemeStudio } from '../components/ThemeStudio.js';
+import { DeckImporter } from '../components/DeckImporter.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../../shared/themes.js';
 import { SOUNDBOARD_ITEMS, type HostRoomState } from '../../shared/types.js';
 import type { Socket } from 'socket.io-client';
@@ -39,11 +43,40 @@ export const HostPage: React.FC = () => {
     delta: number;
   } | null>(null);
 
-  // Host Chat, Color Modal & Theme Studio Modal
+  // Host Chat, Color Modal, Theme Studio Modal, Deck Importer & PIN Gate
   const [chatText, setChatText] = useState('');
   const [colorModalOpen, setColorModalOpen] = useState(false);
   const [newColorHex, setNewColorHex] = useState('#2563eb');
   const [studioOpen, setStudioOpen] = useState(false);
+  const [importerOpen, setImporterOpen] = useState(false);
+  const [hostUnlocked, setHostUnlocked] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    // Automatically unlock inside /sim iframe or when unlocked earlier in this browser session
+    return window.self !== window.top || sessionStorage.getItem('host_pin_ok') === '1';
+  });
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+
+  const handleUnlockHost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinError('');
+    try {
+      const resp = await fetch('/api/host/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pinInput }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        setPinError(data.error ?? 'Incorrect PIN');
+        return;
+      }
+      sessionStorage.setItem('host_pin_ok', '1');
+      setHostUnlocked(true);
+    } catch {
+      setPinError('Could not verify PIN');
+    }
+  };
 
   useEffect(() => {
     const socket = createGameSocket();
@@ -111,6 +144,41 @@ export const HostPage: React.FC = () => {
 
   const theme = state?.theme ?? STARTER_THEMES[DEFAULT_THEME_ID];
 
+  if (!hostUnlocked) {
+    return (
+      <ThemeStage theme={theme}>
+        <div style={{ maxWidth: 400, margin: '80px auto', padding: 16 }}>
+          <form className="card" onSubmit={handleUnlockHost} style={{ display: 'flex', flexDirection: 'column', gap: 14, textAlign: 'center' }}>
+            <div style={{ display: 'inline-flex', margin: '0 auto', padding: 12, borderRadius: '50%', background: '#f7f1e7', color: 'var(--accent)' }}>
+              <Lock size={28} />
+            </div>
+            <h2 style={{ margin: 0 }}>Host Controller PIN</h2>
+            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+              Enter Stella’s Host PIN to access private answers, themes, and game controls (default dev PIN: <code>1234</code>).
+            </p>
+            {pinError && (
+              <div style={{ background: '#fee2e2', color: '#991b1b', padding: 8, borderRadius: 8, fontWeight: 700, fontSize: '0.85rem' }}>
+                {pinError}
+              </div>
+            )}
+            <input
+              className="input"
+              type="password"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="Enter Host PIN"
+              style={{ textAlign: 'center', letterSpacing: '0.2em', fontSize: '1.2rem' }}
+              autoFocus
+            />
+            <button type="submit" className="btn btn-primary btn-lg">
+              Unlock Host Screen
+            </button>
+          </form>
+        </div>
+      </ThemeStage>
+    );
+  }
+
   if (error) {
     return (
       <ThemeStage theme={theme}>
@@ -175,6 +243,18 @@ export const HostPage: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${state.settings.roomLocked ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() =>
+                emit('update_settings', {
+                  settings: { roomLocked: !state.settings.roomLocked },
+                })
+              }
+            >
+              {state.settings.roomLocked ? <Lock size={15} /> : <Unlock size={15} />}
+              {state.settings.roomLocked ? 'Room Locked' : 'Lock Room'}
+            </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -361,24 +441,42 @@ export const HostPage: React.FC = () => {
             </label>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setStudioOpen(true)}
-              >
-                🎨 Open Theme &amp; Media Studio
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setStudioOpen(true)}
+                >
+                  🎨 Theme &amp; Media Studio
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-light"
+                  onClick={() => setImporterOpen(true)}
+                >
+                  <FileSpreadsheet size={16} /> Load Sheet &amp; AI Fact-Check
+                </button>
+              </div>
               <button
                 type="button"
                 id="btn-host-start"
                 className="btn btn-primary btn-lg"
                 onClick={() => emit('start_next_question')}
               >
-                <Play size={18} /> Start Show
+                <Play size={18} /> Start Show ({state.totalQuestions} Qs)
               </button>
             </div>
           </section>
         )}
+
+        <DeckImporter
+          open={importerOpen}
+          onClose={() => setImporterOpen(false)}
+          roomCode={state.roomCode}
+          onApplyFix={(questionId, suggestedAnswer, suggestedExplanation) =>
+            emit('apply_factcheck_fix', { questionId, suggestedAnswer, suggestedExplanation })
+          }
+        />
 
         <ThemeStudio
           open={studioOpen}
