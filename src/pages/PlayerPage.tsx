@@ -494,6 +494,38 @@ export const PlayerPage: React.FC = () => {
               {q.question}
             </div>
 
+            {q.media &&
+              (q.media.startsWith('http://') ||
+              q.media.startsWith('https://') ||
+              q.media.startsWith('data:image/') ? (
+                <div style={{ textAlign: 'center' }}>
+                  <img
+                    src={q.media}
+                    alt="Question clue"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: 200,
+                      borderRadius: 12,
+                      objectFit: 'cover',
+                      border: '2px solid #e2d9cb',
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    fontSize: '2.4rem',
+                    background: '#f7f1e7',
+                    padding: '10px 14px',
+                    borderRadius: 12,
+                    letterSpacing: '0.12em',
+                  }}
+                >
+                  {q.media}
+                </div>
+              ))}
+
             {q.options && q.options.length > 0 ? (
               <div className="options-grid">
                 {q.options.map((opt, idx) => (
@@ -547,11 +579,86 @@ export const PlayerPage: React.FC = () => {
           </section>
         )}
 
-        {/* Reveal on Phone */}
+        {/* Reveal & Prior Question Review on Phone */}
         {roomState?.phase === 'reveal' && q && (
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontWeight: 800, fontSize: '1.15rem', color: '#15803d' }}>
-              Answer: {q.correctAnswer}
+            {roomState.reviewingPrior && (
+              <div
+                style={{
+                  background: '#fef3c7',
+                  border: '1px solid #f59e0b',
+                  color: '#92400e',
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                }}
+              >
+                🔎 Host is reviewing Question {roomState.currentQuestionIndex + 1} (Round {q.round})
+              </div>
+            )}
+
+            <div style={{ fontWeight: 800, fontSize: '1.02rem', lineHeight: 1.35 }}>
+              Q{roomState.currentQuestionIndex + 1}: {q.question}
+            </div>
+
+            {q.media &&
+              (q.media.startsWith('http://') ||
+              q.media.startsWith('https://') ||
+              q.media.startsWith('data:image/') ? (
+                <div style={{ textAlign: 'center' }}>
+                  <img
+                    src={q.media}
+                    alt="Question clue"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: 160,
+                      borderRadius: 12,
+                      objectFit: 'cover',
+                      border: '2px solid #e2d9cb',
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    fontSize: '2rem',
+                    background: '#f7f1e7',
+                    padding: '8px 12px',
+                    borderRadius: 12,
+                    letterSpacing: '0.12em',
+                  }}
+                >
+                  {q.media}
+                </div>
+              ))}
+
+            <div
+              style={{
+                padding: '9px 12px',
+                borderRadius: 10,
+                background: '#f7f1e7',
+                fontSize: '0.9rem',
+              }}
+            >
+              <strong>Your Answer:</strong>{' '}
+              {mySubmission?.answer ? (
+                <span>
+                  {mySubmission.answer}{' '}
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                    ({(mySubmission.elapsedMs / 1000).toFixed(1)}s)
+                  </span>
+                </span>
+              ) : (
+                <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                  No answer submitted
+                </span>
+              )}
+            </div>
+
+            <div style={{ fontWeight: 800, fontSize: '1.12rem', color: '#15803d' }}>
+              Correct Answer: {q.correctAnswer}
             </div>
             {mySubmission?.pointsAwarded !== undefined && (
               <div

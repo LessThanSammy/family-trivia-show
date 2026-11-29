@@ -152,7 +152,10 @@ export const TvPage: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {state.reviewingPrior && (
+              <span className="badge badge-gold">🔎 REVIEWING PRIOR QUESTION</span>
+            )}
             {q?.doublePoints && state.phase !== 'lobby' && (
               <span className="badge badge-gold">2X DOUBLE POINTS</span>
             )}

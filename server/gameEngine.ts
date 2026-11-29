@@ -26,6 +26,17 @@ export interface InternalRoom {
   activeDeckName: string;
   questions: Question[];
   currentQuestionIndex: number;
+  maxRevealedIndex: number;
+  reviewingPrior: boolean;
+  reviewReturnState: {
+    questionIndex: number;
+    phase: GamePhase;
+    submissions: Map<string, AnswerSubmission>;
+    timerRemainingMs: number;
+    timerTotalMs: number;
+    timerPaused: boolean;
+  } | null;
+  submissionHistory: Map<number, Map<string, AnswerSubmission>>;
   teams: Map<string, Team>;
   socketToTeamId: Map<string, string>;
   submissions: Map<string, AnswerSubmission>;
@@ -92,6 +103,10 @@ export class GameEngine {
       activeDeckName: 'Sample Christmas Deck',
       questions: SAMPLE_CHRISTMAS_DECK.map((q) => ({ ...q })),
       currentQuestionIndex: -1,
+      maxRevealedIndex: -1,
+      reviewingPrior: false,
+      reviewReturnState: null,
+      submissionHistory: new Map(),
       teams: new Map(),
       socketToTeamId: new Map(),
       submissions: new Map(),
@@ -218,6 +233,10 @@ export class GameEngine {
       room.activeDeckName = deckName.trim();
     }
     room.currentQuestionIndex = -1;
+    room.maxRevealedIndex = -1;
+    room.reviewingPrior = false;
+    room.reviewReturnState = null;
+    room.submissionHistory.clear();
     room.phase = 'lobby';
     room.submissions.clear();
     room.wagers.clear();
@@ -670,7 +689,72 @@ export class GameEngine {
       room.lastRevealDelta[team.id] = total;
     }
 
+    // Snapshot every team's submission, speed, grade & points for prior-question review
+    const snap = new Map<string, AnswerSubmission>();
+    for (const [tid, s] of room.submissions.entries()) {
+      snap.set(tid, { ...s });
+    }
+    room.submissionHistory.set(room.currentQuestionIndex, snap);
+    room.maxRevealedIndex = Math.max(room.maxRevealedIndex, room.currentQuestionIndex);
+
     this.onRoomEvent(room.roomCode, 'answer_revealed', { questionId: q.id });
+    return room;
+  }
+
+  reviewQuestion(roomCode: string, questionIndex: number): InternalRoom | undefined {
+    const room = this.getRoom(roomCode);
+    if (!room) return undefined;
+    if (questionIndex < 0 || questionIndex > room.maxRevealedIndex) return undefined;
+    if (!room.questions[questionIndex]) return undefined;
+
+    if (!room.reviewingPrior) {
+      const savedSubs = new Map<string, AnswerSubmission>();
+      for (const [tid, s] of room.submissions.entries()) {
+        savedSubs.set(tid, { ...s });
+      }
+      room.reviewReturnState = {
+        questionIndex: room.currentQuestionIndex,
+        phase: room.phase,
+        submissions: savedSubs,
+        timerRemainingMs: room.timerRemainingMs,
+        timerTotalMs: room.timerTotalMs,
+        timerPaused: room.timerPaused,
+      };
+      room.reviewingPrior = true;
+    }
+
+    if (room.autoRevealTimeout) {
+      clearTimeout(room.autoRevealTimeout);
+      room.autoRevealTimeout = null;
+    }
+
+    room.currentQuestionIndex = questionIndex;
+    room.phase = 'reveal';
+    room.timerPaused = true;
+
+    const hist = room.submissionHistory.get(questionIndex);
+    room.submissions = new Map();
+    if (hist) {
+      for (const [tid, s] of hist.entries()) {
+        room.submissions.set(tid, { ...s });
+      }
+    }
+    return room;
+  }
+
+  exitReview(roomCode: string): InternalRoom | undefined {
+    const room = this.getRoom(roomCode);
+    if (!room || !room.reviewingPrior || !room.reviewReturnState) return room;
+
+    const ret = room.reviewReturnState;
+    room.currentQuestionIndex = ret.questionIndex;
+    room.phase = ret.phase;
+    room.submissions = ret.submissions;
+    room.timerRemainingMs = ret.timerRemainingMs;
+    room.timerTotalMs = ret.timerTotalMs;
+    room.timerPaused = ret.timerPaused;
+    room.reviewingPrior = false;
+    room.reviewReturnState = null;
     return room;
   }
 
@@ -707,6 +791,35 @@ export class GameEngine {
     this.onRoomEvent(room.roomCode, 'scoreboard_shown', { finished: true });
     this.onRoomEvent(room.roomCode, 'sound_effect', { soundId: 'fanfare' as SoundEffectId });
     this.onRoomEvent(room.roomCode, 'confetti_burst', { from: 'Host' });
+    return room;
+  }
+
+  returnToLobby(roomCode: string, resetScores = true): InternalRoom | undefined {
+    const room = this.getRoom(roomCode);
+    if (!room) return undefined;
+    if (room.autoRevealTimeout) {
+      clearTimeout(room.autoRevealTimeout);
+      room.autoRevealTimeout = null;
+    }
+    if (resetScores) {
+      for (const team of room.teams.values()) {
+        team.score = 0;
+        team.streak = 0;
+      }
+    }
+    room.phase = 'lobby';
+    room.currentQuestionIndex = -1;
+    room.maxRevealedIndex = -1;
+    room.reviewingPrior = false;
+    room.reviewReturnState = null;
+    room.submissionHistory.clear();
+    room.submissions.clear();
+    room.wagers.clear();
+    room.lastRevealDelta = {};
+    room.timerRemainingMs = 0;
+    room.timerTotalMs = 0;
+    room.timerPaused = false;
+    room.settings.roomLocked = false;
     return room;
   }
 
@@ -866,6 +979,8 @@ export class GameEngine {
       submissions,
       lastRevealDelta: room.lastRevealDelta,
       chatMessages: room.chatMessages,
+      reviewingPrior: room.reviewingPrior,
+      maxRevealedIndex: room.maxRevealedIndex,
     };
   }
 

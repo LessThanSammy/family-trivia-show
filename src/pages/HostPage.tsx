@@ -534,6 +534,121 @@ export const HostPage: React.FC = () => {
           </section>
         )}
 
+        {/* FINISHED — HOST ANOTHER GAME (KEEP ALL TEAMS LOGGED IN) */}
+        {state.phase === 'finished' && (
+          <section
+            className="card"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              border: '3px solid var(--accent-secondary)',
+            }}
+          >
+            <h2 style={{ margin: 0 }}>🏆 Final Podium Is Live! Ready for Another Game?</h2>
+            <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+              Return to Show Setup to pick a new Question Deck, switch Themes, or edit questions —{' '}
+              <strong>all {state.teams.length} teams stay logged in with their avatars</strong> (no need to re-scan the QR code!).
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => emit('return_to_lobby', { resetScores: true })}
+              >
+                🔄 Host New Game (Reset Scores to 0)
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => emit('return_to_lobby', { resetScores: false })}
+              >
+                🏆 Host Next Round (Keep Cumulative Scores)
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* PRIOR QUESTION REVIEW BAR (Anytime after Q1 is revealed) */}
+        {state.maxRevealedIndex >= 0 && (
+          <section
+            className="card"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+              background: state.reviewingPrior ? '#fef3c7' : undefined,
+              border: state.reviewingPrior ? '2px solid #f59e0b' : undefined,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: '0.88rem' }}>
+                {state.reviewingPrior
+                  ? `🔎 Reviewing Q${state.currentQuestionIndex + 1} (TV & Phones Synced)`
+                  : '⏮️ Review Prior Question:'}
+              </strong>
+              <button
+                type="button"
+                className="btn btn-light btn-sm"
+                disabled={state.reviewingPrior && state.currentQuestionIndex <= 0}
+                onClick={() => {
+                  const target = state.reviewingPrior
+                    ? Math.max(0, state.currentQuestionIndex - 1)
+                    : Math.max(
+                        0,
+                        Math.min(state.maxRevealedIndex, state.currentQuestionIndex - 1)
+                      );
+                  emit('review_question', { questionIndex: target });
+                }}
+              >
+                ◀ Prev Q
+              </button>
+              <select
+                className="input"
+                style={{ width: 'auto', minWidth: 200, padding: '6px 10px', fontSize: '0.84rem' }}
+                value={state.reviewingPrior ? state.currentQuestionIndex : ''}
+                onChange={(e) => {
+                  if (e.target.value === '') return;
+                  emit('review_question', { questionIndex: Number(e.target.value) });
+                }}
+              >
+                {!state.reviewingPrior && <option value="">Jump to a revealed question...</option>}
+                {state.allQuestions.slice(0, state.maxRevealedIndex + 1).map((pq, idx) => (
+                  <option key={pq.id} value={idx}>
+                    Q{idx + 1} (Round {pq.round}) — {pq.question.slice(0, 40)}
+                  </option>
+                ))}
+              </select>
+              {state.reviewingPrior && (
+                <button
+                  type="button"
+                  className="btn btn-light btn-sm"
+                  disabled={state.currentQuestionIndex >= state.maxRevealedIndex}
+                  onClick={() =>
+                    emit('review_question', {
+                      questionIndex: Math.min(state.maxRevealedIndex, state.currentQuestionIndex + 1),
+                    })
+                  }
+                >
+                  Next Q ▶
+                </button>
+              )}
+            </div>
+
+            {state.reviewingPrior && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => emit('exit_review')}
+              >
+                <Play size={14} /> Resume Live Show
+              </button>
+            )}
+          </section>
+        )}
+
         {/* Active Question Host Controls */}
         {(state.phase === 'question' ||
           state.phase === 'all_in' ||
@@ -544,7 +659,7 @@ export const HostPage: React.FC = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <span className="badge" style={{ background: '#ede6da', color: 'var(--text-primary)' }}>
                   Round {hq.round} • Q{state.currentQuestionIndex + 1}/{state.totalQuestions} •{' '}
-                  {state.phase.toUpperCase()}
+                  {state.reviewingPrior ? 'REVIEWING' : state.phase.toUpperCase()}
                 </span>
                 {state.phase === 'question' && (
                   <span style={{ fontWeight: 800, color: 'var(--accent)' }}>
@@ -586,7 +701,17 @@ export const HostPage: React.FC = () => {
                   </button>
                 )}
 
-                {state.phase === 'reveal' && (
+                {state.phase === 'reveal' && state.reviewingPrior && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => emit('exit_review')}
+                  >
+                    <Play size={16} /> Resume Live Show
+                  </button>
+                )}
+
+                {state.phase === 'reveal' && !state.reviewingPrior && (
                   <>
                     <button
                       type="button"

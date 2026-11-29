@@ -37,29 +37,30 @@ Safe to cast to the living room TV (Chromecast, AirPlay, HDMI):
 
 ### B. Host Controller (`/host`)
 Protected by a **Host PIN** (so players can't peek):
-- **Game Controls**: Start, Next Question, **Pause Timer**, **+15s Add Time**, Reveal Answer, Show Scoreboard, Skip, **Lock Room**, and **Auto-Reveal when all answers are in** toggle.
+- **Game Controls**: Start, Next Question, **Pause Timer**, **+15s Add Time**, Reveal Answer, Show Scoreboard, Skip, **Lock Room**, **Auto-Reveal when all answers are in** toggle, and **⏮️ Review Prior Question** (jump back to any previously revealed question + answers across TV & phones, then **Resume Live Show** right where you left off).
 - **Deck & Theme Switching**: Pick any Question Deck tab loaded from the Master Google Sheet and pair it with any Theme from the `Themes` tab.
 - **Live Intel**: Sees the correct answer, explanation/host notes, and every team's live submission status + answer text + response time.
 - **Short-Answer Grading**: Quick **Correct / Partial / Wrong** buttons for each team's typed response before finalizing scores.
 - **Scoring & Game-Show Twists**:
   - **Speed Bonus & Win Streaks**: Calculated **automatically** into team scores (see Section 3 for exact editable formula).
   - **Host-Triggered Twists**: Enable/trigger **Double Points**, **Final Wager** (Final Jeopardy style), and **Sound Effects / Confetti** on demand.
-- **Host Soundboard**: One-tap buttons (Drumroll, realistic multi-clap studio Applause, Wrong Buzzer, Airhorn, Fanfare, Clock Tick) routed to the TV.
+- **Host Soundboard**: One-tap buttons (Drumroll, realistic multi-clap studio Applause, Wrong Buzzer, Airhorn, Fanfare, Clock Tick) synced across TV, Host, and unmuted phones (each screen has its own mute toggle).
 - **Chat Participation & Moderation**: Participate in the post-answer chat, delete messages, or toggle chat on/off.
 - **Manual Score Override (with Safety Guard)**: Add/subtract points for any team anytime (bonus points, tie-breakers, or typo fixes) — protected by an **"Are you sure?" confirmation dialog** before any change is applied.
 - **Final Review Gate (Before Final Podium)**: After the last question is revealed, Stella enters a private **Final Review** screen where she can audit all team totals, make any final manual score adjustments (with the "Are you sure?" guard), and click **"Publish Final Podium!"** to reveal the winners on the TV and all contestant phones simultaneously.
+- **Seamless Multi-Game Hosting (Keep Teams Connected)**: After the Final Podium is live, Stella can click **🔄 Host New Game (Reset Scores to 0)** or **🏆 Host Next Round (Keep Cumulative Scores)** to return to Show Setup, switch Question Decks, change Themes, or edit questions — while every family team stays logged in with their custom animal avatar (no need to re-join or re-scan the QR code).
 
 ### C. Team Phone View (`/play`)
 No accounts or app installs required:
 - Scan QR code or enter 4-letter Room Code → pick a **Team Name** and build a **Custom Animal Avatar**.
-- Clean, thumb-friendly input matching the active question type:
+- Clean, thumb-friendly input matching the active question type (including **emoji clues and photo/GIF clue media** rendered right above the answer choices):
   - **Multiple Choice** (4 big colored tiles)
   - **True / False** (2 big tiles)
   - **Short Answer** (text box + submit)
   - **Picture / GIF / Emoji** (supports either multiple-choice or short-answer response)
   - **Final Wager** (slider/input to wager `0` up to current score before seeing the final question)
 - **Post-Answer Experience** (unlocks immediately after a team submits their answer):
-  - Shows their lock-in speed (`Answered in 2.8s!`) and, on Reveal, their exact points breakdown (`base + speed + streak`).
+  - Shows their lock-in speed (`Answered in 2.8s!`) and, on Reveal (or whenever the Host pulls up a prior question to review), displays the **question, clue media, their exact submitted answer (`Your Answer: ...`), the correct answer, explanation, and points breakdown** (`base + speed + streak`).
   - **Live Scoreboard Tab**: Teams can check the current standings on their phone after answering any question.
   - **Post-Answer Chat**: Teams can chat and react with other teams who have already answered (plus the Host), preventing spoilers for teams still thinking.
   - **Live Avatar Reactions & Animations**: Teams can change their **avatar's facial expression** (happy, thinking, shocked, confident, cheering, sweating, mad) and trigger fun **animations** (like confetti bursts) that appear on the TV!

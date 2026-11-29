@@ -195,6 +195,8 @@ export interface PublicRoomState {
   }>;
   lastRevealDelta: Record<string, number>;
   chatMessages: ChatMessage[];
+  reviewingPrior: boolean;
+  maxRevealedIndex: number;
 }
 
 export interface HostRoomState extends PublicRoomState {

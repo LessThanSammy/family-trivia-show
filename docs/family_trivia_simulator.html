@@ -673,9 +673,63 @@
         t.score += pts;
         s.pts = pts; s.base = base * mult; s.speed = speed * mult; s.streakBonus = streakBonus * mult;
       });
+      state.submissionHistory = state.submissionHistory || {};
+      state.submissionHistory[state.qIndex] = JSON.parse(JSON.stringify(state.submissions));
+      state.maxRevealedIdx = Math.max(state.maxRevealedIdx ?? -1, state.qIndex);
       tone(440, 0.14); tone(659, 0.22, 0.1);
       render();
     }
+    window.reviewSimQuestion = (qIdx) => {
+      const maxIdx = state.maxRevealedIdx ?? -1;
+      if (qIdx < 0 || qIdx > maxIdx || !DECK[qIdx]) return;
+      if (!state.reviewingPrior) {
+        state.reviewReturn = {
+          qIndex: state.qIndex,
+          phase: state.phase,
+          submissions: JSON.parse(JSON.stringify(state.submissions)),
+          timerMs: state.timerMs,
+          timerTotalMs: state.timerTotalMs,
+          paused: state.paused,
+        };
+        state.reviewingPrior = true;
+      }
+      state.qIndex = qIdx;
+      state.phase = 'reveal';
+      state.paused = true;
+      state.submissions = JSON.parse(JSON.stringify((state.submissionHistory && state.submissionHistory[qIdx]) || {}));
+      render();
+    };
+    window.exitSimReview = () => {
+      if (!state.reviewingPrior || !state.reviewReturn) return;
+      const r = state.reviewReturn;
+      state.qIndex = r.qIndex;
+      state.phase = r.phase;
+      state.submissions = r.submissions;
+      state.timerMs = r.timerMs;
+      state.timerTotalMs = r.timerTotalMs;
+      state.paused = r.paused;
+      state.reviewingPrior = false;
+      state.reviewReturn = null;
+      render();
+    };
+    window.returnSimToLobby = (resetScores = true) => {
+      if (resetScores) {
+        state.teams.forEach(t => { t.score = 0; t.streak = 0; });
+      }
+      state.phase = 'lobby';
+      state.qIndex = -1;
+      state.maxRevealedIdx = -1;
+      state.reviewingPrior = false;
+      state.reviewReturn = null;
+      state.submissionHistory = {};
+      state.submissions = {};
+      state.wagers = {};
+      state.timerMs = 0;
+      state.timerTotalMs = 0;
+      state.paused = false;
+      state.roomLocked = false;
+      render();
+    };
     function advanceFromReveal() {
       const q = DECK[state.qIndex];
       const isLast = state.qIndex >= DECK.length - 1;
@@ -763,8 +817,9 @@
             </div>`).join('')}</div>`;
       } else if (q) {
         tvHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
             <span class="badge">Round ${q.round} • Q${state.qIndex + 1}/${DECK.length}</span>
+            ${state.reviewingPrior ? '<span class="badge badge-gold">🔎 REVIEWING PRIOR QUESTION</span>' : ''}
             ${q.doublePoints ? '<span class="badge badge-gold">2X DOUBLE POINTS</span>' : ''}
             ${q.finalWager ? '<span class="badge badge-gold">💰 FINAL WAGER</span>' : ''}
             ${state.phase === 'question' ? `<strong id="tv-timer-sec" class="font-display" style="font-size:1.3rem">${state.paused ? 'PAUSED' : timerSec + 's'}</strong>` : ''}
@@ -859,12 +914,22 @@
               </div>`).join('')}
             <button class="btn btn-primary" onclick="publishPodium()">🏆 Publish Final Podium to TV &amp; Phones!</button>
           </div>`;
+      } else if (state.phase === 'finished') {
+        hostMain = `
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;border:3px solid var(--accent-secondary)">
+            <h3>🏆 Final Podium Is Live! Ready for Another Game?</h3>
+            <div style="font-size:0.84rem;color:var(--text-muted)">Return to Show Setup to pick a new Question Deck, switch Themes, or edit questions — <strong>all ${state.teams.length} teams stay logged in with their avatars!</strong></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <button class="btn btn-primary btn-sm" onclick="returnSimToLobby(true)">🔄 Host New Game (Reset Scores to 0)</button>
+              <button class="btn btn-secondary btn-sm" onclick="returnSimToLobby(false)">🏆 Host Next Round (Keep Cumulative Scores)</button>
+            </div>
+          </div>`;
       } else if (q) {
         hostMain = `
           <div class="card" style="display:flex;flex-direction:column;gap:10px">
             <div style="background:#edf7ed;color:#14532d;padding:10px 12px;border-radius:10px;font-size:0.86rem">
               <strong>Private Answer Key:</strong> ${q.answer}<br/>
-              <span style="opacity:0.85"><strong>Host Note:</strong> ${q.note}</span>
+              <span style="opacity:0.85"><strong>Host Note:</strong> ${q.note || ''}</span>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               ${state.phase === 'question' ? `
@@ -873,7 +938,8 @@
                 <button class="btn btn-primary btn-sm" onclick="reveal()">👁 Reveal Answer</button>
               ` : ''}
               ${state.phase === 'all_in' ? `<button class="btn btn-primary btn-sm" onclick="reveal()">👁 Reveal Now</button>` : ''}
-              ${state.phase === 'reveal' ? `<button class="btn btn-primary btn-sm" onclick="advanceFromReveal()">⏭ ${isLast ? 'Go to Final Review' : (q.round % 3 === 0 ? 'Show Round Scoreboard' : 'Next Question')}</button>` : ''}
+              ${state.phase === 'reveal' && state.reviewingPrior ? `<button class="btn btn-primary btn-sm" onclick="exitSimReview()">▶ Resume Live Show</button>` : ''}
+              ${state.phase === 'reveal' && !state.reviewingPrior ? `<button class="btn btn-primary btn-sm" onclick="advanceFromReveal()">⏭ ${isLast ? 'Go to Final Review' : (q.round % 3 === 0 ? 'Show Round Scoreboard' : 'Next Question')}</button>` : ''}
               ${state.phase === 'scoreboard' ? `<button class="btn btn-primary btn-sm" onclick="startNextQuestion()">⏭ Next Question</button>` : ''}
             </div>
             ${subsList.map(s => {
@@ -886,6 +952,23 @@
               </div>`;
             }).join('')}
           </div>`;
+      }
+
+      if ((state.maxRevealedIdx ?? -1) >= 0) {
+        const maxRev = state.maxRevealedIdx;
+        hostMain = `
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;${state.reviewingPrior ? 'background:#fef3c7;border:2px solid #f59e0b' : ''}">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <strong style="font-size:0.82rem">${state.reviewingPrior ? '🔎 Reviewing Q' + (state.qIndex + 1) + ' (TV & Phones Synced)' : '⏮️ Review Prior Question:'}</strong>
+              <button class="btn btn-light btn-sm" ${state.reviewingPrior && state.qIndex <= 0 ? 'disabled' : ''} onclick="reviewSimQuestion(${state.reviewingPrior ? Math.max(0, state.qIndex - 1) : Math.max(0, Math.min(maxRev, state.qIndex - 1))})">◀ Prev Q</button>
+              <select class="input" style="width:auto;min-width:170px;padding:4px 8px;font-size:0.8rem" onchange="if(this.value!=='')reviewSimQuestion(Number(this.value))">
+                ${!state.reviewingPrior ? '<option value="">Jump to revealed Q...</option>' : ''}
+                ${DECK.slice(0, maxRev + 1).map((pq, i) => `<option value="${i}" ${state.reviewingPrior && state.qIndex === i ? 'selected' : ''}>Q${i + 1} (R${pq.round}) — ${pq.question.slice(0, 32)}</option>`).join('')}
+              </select>
+              ${state.reviewingPrior ? `<button class="btn btn-light btn-sm" ${state.qIndex >= maxRev ? 'disabled' : ''} onclick="reviewSimQuestion(${Math.min(maxRev, state.qIndex + 1)})">Next Q ▶</button>` : ''}
+            </div>
+            ${state.reviewingPrior ? `<button class="btn btn-primary btn-sm" onclick="exitSimReview()">▶ Resume Live Show</button>` : ''}
+          </div>` + hostMain;
       }
 
       const hostExtras = `
@@ -988,13 +1071,29 @@
               </div>` : ''}
               ${state.phase === 'question' && q && !mySub ? `
                 <div class="card">
-                  <div style="font-weight:800;font-size:0.94rem;margin-bottom:10px">${q.question}</div>
+                  <div style="font-weight:800;font-size:0.94rem;margin-bottom:8px">${q.question}</div>
+                  ${q.media ? (isSimImg(q.media)
+                    ? `<div style="text-align:center;margin-bottom:10px"><img src="${q.media}" alt="Clue" style="max-width:100%;max-height:150px;border-radius:10px;object-fit:cover;border:2px solid #e2d9cb"/></div>`
+                    : `<div style="text-align:center;font-size:2rem;background:#f7f1e7;padding:8px 10px;border-radius:10px;margin-bottom:10px;letter-spacing:0.12em">${q.media}</div>`) : ''}
                   ${q.options
                     ? `<div class="options-grid">${q.options.map((o, i) => `<button class="opt-tile opt-${i % 4}" onclick="submitAnswer('${me.id}', ${JSON.stringify(o).replace(/"/g, '&quot;')})"><span class="opt-letter">${LETTERS[i]}</span><span>${o}</span></button>`).join('')}</div>`
                     : `<form onsubmit="event.preventDefault();submitAnswer('${me.id}', state.phones[${idx}].shortText)" style="display:flex;gap:8px"><input class="input" value="${ph.shortText}" oninput="setPhoneField(${idx},'shortText',this.value)" placeholder="Type your answer..."/><button type="submit" class="btn btn-primary">Send</button></form>`}
                 </div>` : ''}
               ${(state.phase === 'question' || state.phase === 'all_in') && mySub ? `<div class="card" style="text-align:center"><strong>${state.phase === 'all_in' ? '🎉 All Answers In!' : '✅ Answer Sent!'}</strong><div style="font-size:0.84rem;color:var(--text-muted);margin-top:4px">Speed: <strong>${(mySub.elapsedMs / 1000).toFixed(1)}s</strong> • Chat &amp; Scoreboard unlocked!</div></div>` : ''}
-              ${state.phase === 'reveal' && q ? `<div class="card"><strong>Answer: ${q.answer}</strong><div style="margin-top:6px;font-weight:800;color:${mySub?.pts > 0 ? '#15803d' : '#b91c1c'}">${mySub?.pts > 0 ? '+' + mySub.pts + ' pts! (' + mySub.base + ' base + ' + mySub.speed + ' speed' + (mySub.streakBonus ? ' + ' + mySub.streakBonus + ' streak' : '') + ')' : (mySub?.pts < 0 ? mySub.pts + ' pts (Final Wager)' : '0 pts this round')}</div></div>` : ''}
+              ${state.phase === 'reveal' && q ? `
+                <div class="card" style="display:flex;flex-direction:column;gap:8px">
+                  ${state.reviewingPrior ? `<div style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:5px 8px;border-radius:8px;font-size:0.78rem;font-weight:800">🔎 Host is reviewing Q${state.qIndex + 1} (Round ${q.round})</div>` : ''}
+                  <div style="font-weight:800;font-size:0.9rem">Q${state.qIndex + 1}: ${q.question}</div>
+                  ${q.media ? (isSimImg(q.media)
+                    ? `<div style="text-align:center"><img src="${q.media}" alt="Clue" style="max-width:100%;max-height:120px;border-radius:10px;object-fit:cover"/></div>`
+                    : `<div style="text-align:center;font-size:1.7rem;background:#f7f1e7;padding:6px;border-radius:10px;letter-spacing:0.12em">${q.media}</div>`) : ''}
+                  <div style="background:#f7f1e7;padding:7px 10px;border-radius:8px;font-size:0.84rem">
+                    <strong>Your Answer:</strong> ${mySub?.answer ? `${mySub.answer} <span style="color:var(--text-muted);font-size:0.76rem">(${(mySub.elapsedMs / 1000).toFixed(1)}s)</span>` : '<span style="color:var(--text-muted);font-style:italic">No answer submitted</span>'}
+                  </div>
+                  <div style="font-weight:800;color:#15803d">Correct Answer: ${q.answer}</div>
+                  <div style="font-weight:800;font-size:0.84rem;color:${mySub?.pts > 0 ? '#15803d' : '#b91c1c'}">${mySub?.pts > 0 ? '+' + mySub.pts + ' pts! (' + mySub.base + ' base + ' + mySub.speed + ' speed' + (mySub.streakBonus ? ' + ' + mySub.streakBonus + ' streak' : '') + ')' : (mySub?.pts < 0 ? mySub.pts + ' pts (Final Wager)' : '0 pts this round')}</div>
+                  ${q.explanation ? `<div class="explain" style="font-size:0.8rem">${q.explanation}</div>` : ''}
+                </div>` : ''}
               <div class="card-dark" style="padding:10px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
                   <span style="font-size:0.76rem;font-weight:700;opacity:0.85">React Live on TV:</span>

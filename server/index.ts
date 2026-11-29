@@ -948,6 +948,27 @@ io.on('connection', (socket) => {
     engine.triggerConfetti(code, payload.from);
   });
 
+  socket.on('review_question', (payload: { roomCode: string; questionIndex: number }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.reviewQuestion(code, payload.questionIndex)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on('exit_review', (payload: { roomCode: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.exitReview(code)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on('return_to_lobby', (payload: { roomCode: string; resetScores?: boolean }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.returnToLobby(code, payload.resetScores !== false)) {
+      broadcastRoom(code);
+    }
+  });
+
   socket.on(
     'update_expression',
     (payload: { roomCode: string; teamId: string; expression: ExpressionType }) => {
