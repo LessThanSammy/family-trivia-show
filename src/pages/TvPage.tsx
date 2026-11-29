@@ -18,8 +18,21 @@ export const TvPage: React.FC = () => {
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(false);
   const [confettiKey, setConfettiKey] = useState(0);
+  const [lanIp, setLanIp] = useState<string | null>(null);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      fetch('/api/network-info')
+        .then((r) => r.json())
+        .then((d: { lanIp?: string | null }) => {
+          if (d.lanIp) setLanIp(d.lanIp);
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     const socket = createGameSocket();
@@ -66,8 +79,13 @@ export const TvPage: React.FC = () => {
   }, [roomCode]);
 
   const theme = state?.theme ?? STARTER_THEMES[DEFAULT_THEME_ID];
-  const joinUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/play/${roomCode.toUpperCase()}` : '';
+  const originForQr =
+    typeof window === 'undefined'
+      ? ''
+      : lanIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? `${window.location.protocol}//${lanIp}${window.location.port ? ':' + window.location.port : ''}`
+      : window.location.origin;
+  const joinUrl = originForQr ? `${originForQr}/play/${roomCode.toUpperCase()}` : '';
 
   if (error) {
     return (

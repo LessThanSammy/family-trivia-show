@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'http';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
@@ -82,6 +83,21 @@ function broadcastRoom(roomCode: string) {
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, app: 'family-trivia-show' });
+});
+
+app.get('/api/network-info', (_req, res) => {
+  const nets = os.networkInterfaces();
+  let lanIp: string | null = null;
+  for (const addrs of Object.values(nets)) {
+    for (const addr of addrs ?? []) {
+      if (addr.family === 'IPv4' && !addr.internal) {
+        lanIp = addr.address;
+        break;
+      }
+    }
+    if (lanIp) break;
+  }
+  res.json({ lanIp });
 });
 
 app.post('/api/host/auth', (req, res) => {
