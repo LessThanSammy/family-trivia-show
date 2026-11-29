@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Check, Flame, Lock, MessageSquare, PartyPopper, Send, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { createGameSocket } from '../lib/socket.js';
-import { tvSounds, unlockAudio } from '../lib/sound.js';
+import { isAudioUnlocked, onAudioUnlocked, tvSounds, unlockAudio } from '../lib/sound.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AvatarBuilder } from '../components/AvatarBuilder.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
@@ -44,8 +44,13 @@ export const PlayerPage: React.FC = () => {
   const [chatText, setChatText] = useState('');
   const [confettiKey, setConfettiKey] = useState(0);
   const [soundMuted, setSoundMuted] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState(() => isAudioUnlocked());
   const soundMutedRef = useRef(soundMuted);
   soundMutedRef.current = soundMuted;
+
+  useEffect(() => {
+    return onAudioUnlocked(() => setAudioUnlocked(true));
+  }, []);
 
   useEffect(() => {
     const socket = createGameSocket();
@@ -294,13 +299,32 @@ export const PlayerPage: React.FC = () => {
               {liveMe && liveMe.streak >= 2 ? ` • 🔥 ${liveMe.streak}x streak` : ''}
             </div>
           </div>
+          {!soundMuted && !audioUnlocked && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={async () => {
+                const ok = await unlockAudio();
+                if (ok) {
+                  setAudioUnlocked(true);
+                  tvSounds.lockIn();
+                }
+              }}
+            >
+              <Volume2 size={15} /> Tap for Sound
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => {
               setSoundMuted((m) => {
                 const next = !m;
-                if (!next) void unlockAudio();
+                if (!next) {
+                  void unlockAudio().then((ok) => {
+                    if (ok) setAudioUnlocked(true);
+                  });
+                }
                 return next;
               });
             }}

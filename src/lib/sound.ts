@@ -27,6 +27,15 @@ function getCtx(): AudioContext | null {
 }
 
 export async function unlockAudio(): Promise<boolean> {
+  // On iOS 17+ Safari, setting audioSession.type = 'playback' allows Web Audio
+  // to play even when the iPhone physical silent/ring switch is on.
+  try {
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== 'playback') {
+      nav.audioSession.type = 'playback';
+    }
+  } catch {}
+
   const ctx = getCtx();
   if (!ctx) return false;
   try {
@@ -56,15 +65,20 @@ export function onAudioUnlocked(cb: () => void): () => void {
 }
 
 // Automatically unlock AudioContext on the first user tap/click/keypress in any tab
+// (iOS Safari requires click or touchend to reliably unlock Web Audio)
 if (typeof window !== 'undefined') {
   const handleFirstGesture = () => {
     void unlockAudio().then((ok) => {
       if (ok) {
+        window.removeEventListener('click', handleFirstGesture, true);
+        window.removeEventListener('touchend', handleFirstGesture, true);
         window.removeEventListener('pointerdown', handleFirstGesture, true);
         window.removeEventListener('keydown', handleFirstGesture, true);
       }
     });
   };
+  window.addEventListener('click', handleFirstGesture, true);
+  window.addEventListener('touchend', handleFirstGesture, true);
   window.addEventListener('pointerdown', handleFirstGesture, true);
   window.addEventListener('keydown', handleFirstGesture, true);
 }
