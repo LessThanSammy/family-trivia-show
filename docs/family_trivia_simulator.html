@@ -773,7 +773,9 @@
           ${state.phase === 'all_in' ? `<div class="all-in"><h2 style="font-size:1.7rem">🎉 All Answers In!</h2><div style="font-weight:700;font-size:0.9rem">Get ready for the reveal...</div></div>` : ''}
           <div class="card">
             <h3 style="font-size:1.2rem;line-height:1.3">${q.question}</h3>
-            ${q.media ? `<div style="text-align:center;font-size:2.4rem;margin-top:10px;background:#f7f1e7;padding:10px;border-radius:12px;letter-spacing:0.15em">${q.media}</div>` : ''}
+            ${q.media ? ((q.media.startsWith('http') || q.media.startsWith('data:image/'))
+              ? `<div style="margin-top:10px;text-align:center"><img src="${q.media}" alt="Question clue" style="max-width:100%;max-height:220px;border-radius:12px;object-fit:cover;border:2px solid #e2d9cb"/></div>`
+              : `<div style="text-align:center;font-size:2.4rem;margin-top:10px;background:#f7f1e7;padding:10px;border-radius:12px;letter-spacing:0.15em">${q.media}</div>`) : ''}
             ${q.options ? `<div class="options-grid" style="margin-top:14px">${q.options.map((o, i) => {
               const win = state.phase === 'reveal' && o.toLowerCase() === q.answer.toLowerCase();
               const dim = state.phase === 'reveal' && !win;
@@ -807,44 +809,26 @@
       if (state.phase === 'lobby') {
         hostMain = `
           <div class="card" style="display:flex;flex-direction:column;gap:10px">
-            <h3>Show Setup</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+              <h3>Show Setup</h3>
+              <span class="badge" style="background:#ede6da;color:#1c2420">Deck: ${state.activeDeckName || 'Christmas 2026'} (${DECK.length} Qs)</span>
+            </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
-              ${Object.values(THEMES).map(t => `<button class="btn btn-sm ${state.themeId === t.id ? 'btn-primary' : 'btn-light'}" onclick="setTheme('${t.id}')">${t.logo} ${t.name}</button>`).join('')}
+              ${Object.values(THEMES).map(t => `<button class="btn btn-sm ${state.themeId === t.id ? 'btn-primary' : 'btn-light'}" onclick="setTheme('${t.id}')">${PRESET_IDS.includes(t.id) ? t.logo : '⭐'} ${t.name}</button>`).join('')}
             </div>
             <div>
               <div style="font-size:0.8rem;font-weight:700;margin-bottom:5px">Theme Team Colors (Unique per team):</div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
                 ${curThemeColors.map(hex => `<span title="${hex}" style="width:24px;height:24px;border-radius:50%;background:${hex};border:2px solid #18181b;display:inline-block"></span>`).join('')}
-                <button class="btn btn-light btn-sm" onclick="state.colorModalOpen=true;render()">🎨 Edit Colors</button>
+                <button class="btn btn-light btn-sm" onclick="state.showStudio=true;state.studioTab='style';render()">Edit in Theme Studio</button>
               </div>
             </div>
-            ${state.colorModalOpen ? `
-              <div style="position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px">
-                <div class="card" style="max-width:400px;width:100%;display:flex;flex-direction:column;gap:12px">
-                  <div style="display:flex;justify-content:space-between;align-items:center">
-                    <h3>Edit Theme Team Colors</h3>
-                    <button class="btn btn-light btn-sm" onclick="state.colorModalOpen=false;render()">Done</button>
-                  </div>
-                  <div style="display:flex;flex-direction:column;gap:6px">
-                    ${curThemeColors.map(hex => `
-                      <div style="display:flex;align-items:center;gap:10px;background:#f7f1e7;padding:7px 10px;border-radius:10px">
-                        <span style="width:22px;height:22px;border-radius:50%;background:${hex};border:2px solid #18181b;flex-shrink:0"></span>
-                        <span style="flex:1;font-weight:700;font-family:monospace;font-size:0.86rem">${hex}</span>
-                        <button class="btn btn-light btn-sm" ${curThemeColors.length <= 2 ? 'disabled' : ''} onclick="removeThemeColor('${hex}')">🗑️ Remove</button>
-                      </div>`).join('')}
-                  </div>
-                  <div style="display:flex;gap:8px;align-items:center">
-                    <input type="color" value="${state.newColorHex || '#2563eb'}" onchange="state.newColorHex=this.value" style="width:42px;height:34px;border:none;background:transparent;cursor:pointer"/>
-                    <button class="btn btn-primary btn-sm" onclick="addThemeColor(state.newColorHex || '#2563eb')">+ Add Color</button>
-                    <button class="btn btn-light btn-sm" style="margin-left:auto" onclick="resetThemeColors()">Reset Defaults</button>
-                  </div>
-                </div>
-              </div>` : ''}
             <label style="font-size:0.84rem;font-weight:700;display:flex;gap:8px;align-items:center">
               <input type="checkbox" ${state.autoReveal ? 'checked' : ''} onchange="state.autoReveal=this.checked"/> Auto-reveal after “All Answers In!”
             </label>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn btn-secondary btn-sm" onclick="state.showStudio=true;state.studioTab=state.studioTab||'style';render()">🎨 Theme &amp; Media Studio</button>
+              <button class="btn btn-secondary btn-sm" onclick="state.showStudio=true;state.studioTab=state.studioTab||'style';render()">🎨 Theme Studio</button>
+              <button class="btn btn-secondary btn-sm" onclick="openQuestionEditor()">📝 Edit Questions (${DECK.length})</button>
               <button class="btn btn-light btn-sm" onclick="state.showImporter=true;render()">📊 Load Sheet &amp; AI Fact-Check</button>
               <button class="btn btn-sm ${state.roomLocked ? 'btn-primary' : 'btn-light'}" onclick="state.roomLocked=!state.roomLocked;render()">${state.roomLocked ? '🔒 Room Locked' : '🔓 Lock Room'}</button>
               <button class="btn btn-primary" onclick="startNextQuestion()">▶ Start Show (${DECK.length} Questions)</button>
@@ -1056,6 +1040,7 @@
           <section class="phones-row">${phonesHtml}</section>
         </main>
         ${renderStudioModal(th)}
+        ${renderQuestionEditorModal(th)}
         ${renderPickerModal()}
         ${renderImporterModal()}`;
     }
@@ -1199,43 +1184,67 @@
     ];
     state.mediaResults = SIM_MEDIA;
     state.studioTab = 'style';
+    state.activeDeckName = 'Christmas 2026';
+    state.qEditorTab = 'details';
+    state.qEditorIdx = 0;
     try {
       const saved = JSON.parse(localStorage.getItem('stella_custom_themes') || '{}');
       Object.assign(THEMES, saved);
     } catch {}
+    try {
+      const savedDeck = JSON.parse(localStorage.getItem('stella_custom_deck') || 'null');
+      if (Array.isArray(savedDeck) && savedDeck.length > 0) {
+        DECK.splice(0, DECK.length, ...savedDeck);
+      }
+    } catch {}
+
+    function isSimImg(v) {
+      return typeof v === 'string' && (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('data:image/'));
+    }
+
+    function escAttr(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
 
     function renderStudioModal(th) {
       if (!state.showStudio) return '';
+      if (state.studioTab !== 'style' && state.studioTab !== 'branding') state.studioTab = 'style';
       const isPreset = PRESET_IDS.includes(th.id);
+      const curTeamColors = state.customColorsByTheme[th.id] || th.colors || ['#15803d', '#c8342b'];
       const previewBg = th.bgImg
         ? `linear-gradient(rgba(10,18,15,0.48),rgba(10,18,15,0.62)),url('${th.bgImg}') center/cover`
         : th.bg;
       return `
         <div style="position:fixed;inset:0;background:rgba(6,14,10,0.74);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px">
-          <div class="card" style="width:100%;max-width:860px;max-height:92vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <h2 style="font-size:1.35rem">🎨 Stella’s Theme &amp; Media Studio</h2>
+          <div class="card" style="width:100%;max-width:880px;max-height:92vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <h2 style="font-size:1.35rem">🎨 Stella’s Theme Studio</h2>
+                <span class="badge" style="background:#ede6da;color:#1c2420">Google Sheet: Themes Tab Only</span>
+              </div>
               <button class="btn btn-light btn-sm" onclick="state.showStudio=false;render()">✕ Close Studio</button>
             </div>
 
-            <div style="border-radius:14px;padding:16px 20px;background:${previewBg};color:#fff;display:flex;align-items:center;justify-content:space-between;min-height:96px">
+            ${state.studioNotice ? `<div style="font-size:0.82rem;font-weight:700;color:#166534;background:#dcfce7;padding:8px 12px;border-radius:10px">${state.studioNotice}</div>` : ''}
+
+            <div style="border-radius:14px;padding:16px 20px;background:${previewBg};color:#fff;display:flex;align-items:center;justify-content:space-between;min-height:96px;flex-wrap:wrap;gap:10px">
               <div style="display:flex;align-items:center;gap:12px">
                 ${th.logoImg ? `<img src="${th.logoImg}" style="width:52px;height:52px;border-radius:12px;object-fit:cover;border:2px solid rgba(255,255,255,0.35)"/>` : `<span style="font-size:2.2rem">${th.logo}</span>`}
                 <div>
                   <div id="studio-preview-title" style="font-family:${th.font || "'Fredoka', sans-serif"};font-size:1.35rem;font-weight:700">${th.title}</div>
-                  <div id="studio-preview-sub" style="font-size:0.8rem;opacity:0.85">Live 16:9 TV Preview • ${th.name}</div>
+                  <div id="studio-preview-sub" style="font-size:0.8rem;opacity:0.85">${th.subtitle || ('Live 16:9 TV Preview • ' + th.name)}</div>
                 </div>
               </div>
-              <div style="display:flex;gap:6px">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <span class="badge" style="background:${th.surf || '#1c3b2b'};color:#fff;border:1px solid rgba(255,255,255,0.2)">Surface</span>
                 <span class="badge" style="background:${th.acc};color:#fff">Accent</span>
                 <span class="badge" style="background:${th.sec};color:#1c1917">Highlight</span>
               </div>
             </div>
 
             <div style="display:flex;gap:8px;border-bottom:2px solid #ece3d5;padding-bottom:10px;flex-wrap:wrap">
-              <button class="btn btn-sm ${state.studioTab === 'style' ? 'btn-primary' : 'btn-light'}" onclick="state.studioTab='style';render()">1. Themes &amp; Style</button>
-              <button class="btn btn-sm ${state.studioTab === 'branding' ? 'btn-primary' : 'btn-light'}" onclick="state.studioTab='branding';render()">2. Logo &amp; Contest Background</button>
-              <button class="btn btn-sm ${state.studioTab === 'questions' ? 'btn-primary' : 'btn-light'}" onclick="state.studioTab='questions';render()">3. Per-Question Backgrounds (${DECK.length})</button>
+              <button class="btn btn-sm ${state.studioTab === 'style' ? 'btn-primary' : 'btn-light'}" onclick="state.studioTab='style';render()">1. Themes, Style &amp; Team Colors</button>
+              <button class="btn btn-sm ${state.studioTab === 'branding' ? 'btn-primary' : 'btn-light'}" onclick="state.studioTab='branding';render()">2. Show Logo &amp; Contest Background</button>
             </div>
 
             ${state.studioTab === 'style' ? `
@@ -1248,29 +1257,60 @@
                     <button class="btn btn-secondary btn-sm" onclick="createBlankTheme()">➕ New Custom Theme</button>
                   </div>
                 </div>
-                ${state.studioNotice ? `<div style="font-size:0.78rem;font-weight:700;color:#15803d;background:#dcfce7;padding:5px 10px;border-radius:8px">${state.studioNotice}</div>` : ''}
                 <div style="display:flex;flex-wrap:wrap;gap:6px">
                   ${Object.values(THEMES).map(t => `<button class="btn btn-sm ${state.themeId === t.id ? 'btn-primary' : 'btn-light'}" onclick="setTheme('${t.id}')">${PRESET_IDS.includes(t.id) ? t.logo : '⭐'} ${t.name}</button>`).join('')}
                 </div>
               </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-                <div><label style="font-size:0.76rem;font-weight:700">Theme Name</label><input class="input" value="${th.name}" oninput="editThemeField('name',this.value)"/></div>
-                <div><label style="font-size:0.76rem;font-weight:700">Show Title on TV</label><input class="input" value="${th.title}" oninput="editThemeField('title',this.value)"/></div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px">
+                <div><label style="font-size:0.76rem;font-weight:700">Theme Name</label><input class="input" value="${escAttr(th.name)}" oninput="editThemeField('name',this.value)"/></div>
+                <div><label style="font-size:0.76rem;font-weight:700">Show Title on TV</label><input class="input" value="${escAttr(th.title)}" oninput="editThemeField('title',this.value)"/></div>
+                <div><label style="font-size:0.76rem;font-weight:700">Subtitle</label><input class="input" value="${escAttr(th.subtitle || 'Family Trivia Showdown')}" oninput="editThemeField('subtitle',this.value)"/></div>
                 <div><label style="font-size:0.76rem;font-weight:700">Display Font</label>
                   <select class="input" onchange="editThemeField('font',this.value)">
                     <option value="'Fredoka', sans-serif" ${(th.font || "'Fredoka', sans-serif").includes('Fredoka') ? 'selected' : ''}>Playful (Fredoka)</option>
                     <option value="'Plus Jakarta Sans', sans-serif" ${(th.font || '').includes('Jakarta') ? 'selected' : ''}>Clean Modern</option>
                     <option value="Georgia, serif" ${(th.font || '').includes('Georgia') ? 'selected' : ''}>Classic Serif</option>
+                    <option value="'Trebuchet MS', 'Arial Black', sans-serif" ${(th.font || '').includes('Trebuchet') ? 'selected' : ''}>Bold Game Show</option>
                   </select>
                 </div>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:0.82rem;font-weight:700">
                 <label>Background <input type="color" value="${th.bg}" onchange="editThemeField('bg',this.value)"/></label>
+                <label>Surface Panel <input type="color" value="${th.surf || '#1c3b2b'}" onchange="editThemeField('surf',this.value)"/></label>
                 <label>Accent <input type="color" value="${th.acc}" onchange="editThemeField('acc',this.value)"/></label>
                 <label>Highlight <input type="color" value="${th.sec}" onchange="editThemeField('sec',this.value)"/></label>
+                <div style="display:flex;gap:5px;flex-wrap:wrap">
+                  ${[
+                    { id: 'snow', label: '❄️ Snow' },
+                    { id: 'leaves', label: '🍂 Leaves' },
+                    { id: 'confetti', label: '🎉 Confetti' },
+                    { id: 'warm-studio', label: '🎙️ Studio Glow' },
+                  ].map(a => `<button class="btn btn-sm ${(th.anim || 'snow') === a.id ? 'btn-secondary' : 'btn-light'}" onclick="editThemeField('anim','${a.id}')">${a.label}</button>`).join('')}
+                </div>
               </div>
+
+              <!-- Team Colors Editor (team_colors column on Themes tab) -->
+              <div style="background:#f7f1e7;padding:12px;border-radius:12px;display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+                  <strong style="font-size:0.84rem">Team Colors (Unique per team — saved to Themes tab)</strong>
+                  <button class="btn btn-light btn-sm" onclick="resetThemeColors()">↺ Reset Colors</button>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  ${curTeamColors.map(hex => `
+                    <div style="display:inline-flex;align-items:center;gap:7px;background:#fff;padding:5px 10px;border-radius:999px;border:1px solid #e2d9cb">
+                      <span style="width:18px;height:18px;border-radius:50%;background:${hex};border:2px solid #18181b;display:inline-block"></span>
+                      <span style="font-family:monospace;font-weight:700;font-size:0.78rem">${hex}</span>
+                      <button class="btn btn-light btn-sm" style="padding:1px 6px" ${curTeamColors.length <= 2 ? 'disabled' : ''} onclick="removeThemeColor('${hex}')">✕</button>
+                    </div>`).join('')}
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <input type="color" value="${state.newColorHex || '#2563eb'}" onchange="state.newColorHex=this.value" style="width:40px;height:32px;border:none;background:transparent;cursor:pointer"/>
+                  <button class="btn btn-secondary btn-sm" onclick="addThemeColor(state.newColorHex || '#2563eb')">+ Add Team Color</button>
+                </div>
+              </div>
+
               <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #ece3d5;padding-top:12px">
-                <button id="studio-save-btn" class="btn btn-primary btn-sm" onclick="saveThemeInPlace()">💾 Save Changes to “${th.name}”</button>
+                <button id="studio-save-btn" class="btn btn-primary btn-sm" onclick="saveThemeInPlace()">💾 Save &amp; Sync “${th.name}”</button>
                 <button class="btn btn-light btn-sm" onclick="state.saveAsOpen=true;state.saveAsName=THEMES[state.themeId].name+' Copy';render()">📄 Save as New Theme</button>
                 ${isPreset
                   ? `<button class="btn btn-light btn-sm" style="margin-left:auto" onclick="resetPresetTheme('${th.id}')">↺ Reset Preset</button>`
@@ -1278,7 +1318,7 @@
               </div>
               ${state.saveAsOpen ? `
                 <form onsubmit="event.preventDefault();saveAsNewTheme()" style="display:flex;gap:8px;background:#f7f1e7;padding:10px;border-radius:10px">
-                  <input class="input" value="${state.saveAsName || ''}" oninput="state.saveAsName=this.value" placeholder="New theme name (e.g. Christmas 2026)..."/>
+                  <input class="input" value="${escAttr(state.saveAsName || '')}" oninput="state.saveAsName=this.value" placeholder="New theme name (e.g. Christmas 2026)..."/>
                   <button type="submit" class="btn btn-primary btn-sm">Create</button>
                   <button type="button" class="btn btn-light btn-sm" onclick="state.saveAsOpen=false;render()">Cancel</button>
                 </form>` : ''}
@@ -1293,16 +1333,16 @@
             ` : ''}
 
             ${state.studioTab === 'branding' ? `
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">
                 <div style="background:#f7f1e7;padding:14px;border-radius:14px;display:flex;flex-direction:column;gap:10px">
                   <h3>Show Logo</h3>
                   <div style="display:flex;align-items:center;gap:12px">
-                    <div style="width:64px;height:64px;border-radius:14px;background:${th.bg};display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:2rem">
+                    <div style="width:64px;height:64px;border-radius:14px;background:${th.bg};display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:2rem;flex-shrink:0">
                       ${th.logoImg ? `<img src="${th.logoImg}" style="width:100%;height:100%;object-fit:cover"/>` : th.logo}
                     </div>
-                    <input class="input" value="${th.logo}" oninput="editThemeField('logo',this.value);editThemeField('logoImg','')" placeholder="Emoji"/>
+                    <input class="input" value="${escAttr(th.logo)}" oninput="editThemeField('logo',this.value);editThemeField('logoImg','')" placeholder="Emoji"/>
                   </div>
-                  <div style="display:flex;gap:6px">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
                     <button class="btn btn-primary btn-sm" onclick="openMediaPicker('logo')">🖼️ Choose Image / GIF...</button>
                     ${th.logoImg ? `<button class="btn btn-light btn-sm" onclick="editThemeField('logoImg','')">Reset to Emoji</button>` : ''}
                   </div>
@@ -1312,58 +1352,248 @@
                   <div style="width:100%;aspect-ratio:16/9;border-radius:10px;background:${previewBg};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.84rem">
                     ${th.bgImg ? '' : 'Using Solid Theme Color'}
                   </div>
-                  <div style="display:flex;gap:6px">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
                     <button class="btn btn-primary btn-sm" onclick="openMediaPicker('contestBg')">🖼️ Choose Photo / GIF...</button>
                     ${th.bgImg ? `<button class="btn btn-light btn-sm" onclick="editThemeField('bgImg','')">Use Solid Color</button>` : ''}
                   </div>
                 </div>
               </div>
             ` : ''}
+          </div>
+        </div>`;
+    }
 
-            ${state.studioTab === 'questions' ? `
-              <div style="display:flex;flex-direction:column;gap:8px">
-                <div style="font-size:0.84rem;color:var(--text-muted)">Pick a custom TV background for any question, or leave it blank to inherit the Contest Background.</div>
-                ${DECK.map((dq, idx) => {
-                  const isImg = dq.bg && (dq.bg.startsWith('http') || dq.bg.startsWith('data:'));
-                  return `<div style="display:flex;align-items:center;gap:10px;background:#f7f1e7;padding:8px 12px;border-radius:12px">
-                    <div style="width:84px;aspect-ratio:16/9;border-radius:7px;overflow:hidden;background:${dq.bg && !isImg ? dq.bg : '#ded6c8'};display:flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:700;color:#56645c;flex-shrink:0">
-                      ${isImg ? `<img src="${dq.bg}" style="width:100%;height:100%;object-fit:cover"/>` : (dq.bg ? '' : 'Default')}
-                    </div>
-                    <div style="flex:1"><strong style="font-size:0.86rem">Question ${dq.round}</strong><div style="font-size:0.78rem;color:var(--text-muted)">${dq.question}</div></div>
-                    <button class="btn btn-primary btn-sm" onclick="openMediaPicker('questionBg', ${idx})">🖼️ ${dq.bg ? 'Change...' : 'Choose Background...'}</button>
-                    ${dq.bg ? `<button class="btn btn-light btn-sm" onclick="DECK[${idx}].bg='';render()">Reset</button>` : ''}
-                  </div>`;
-                }).join('')}
+    function renderQuestionEditorModal(th) {
+      if (!state.showQuestionEditor) return '';
+      const idx = Math.max(0, Math.min(state.qEditorIdx || 0, DECK.length - 1));
+      const cur = DECK[idx];
+      if (!cur) return '';
+      const bgRaw = cur.bg || th.bgImg;
+      const previewBg = isSimImg(bgRaw)
+        ? `linear-gradient(rgba(10,18,15,0.52),rgba(10,18,15,0.68)),url('${bgRaw}') center/cover`
+        : (cur.bg || th.bg);
+      const opts = [...(cur.options || [])];
+      while (opts.length < 4) opts.push('');
+      const nonEmpty = opts.map(o => String(o || '').trim()).filter(Boolean);
+
+      return `
+        <div style="position:fixed;inset:0;background:rgba(6,14,10,0.74);z-index:82;display:flex;align-items:center;justify-content:center;padding:16px">
+          <div class="card" style="width:100%;max-width:980px;max-height:92vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <h2 style="font-size:1.35rem">📝 Stella’s Question Editor</h2>
+                <span class="badge" style="background:#ede6da;color:#1c2420">Deck Tab: ${state.activeDeckName} (${DECK.length} Qs)</span>
               </div>
-            ` : ''}
+              <button class="btn btn-light btn-sm" onclick="state.showQuestionEditor=false;render()">✕ Close Editor</button>
+            </div>
+
+            ${state.qEditorNotice ? `<div style="font-size:0.82rem;font-weight:700;color:#166534;background:#dcfce7;padding:8px 12px;border-radius:10px">${state.qEditorNotice}</div>` : ''}
+
+            <!-- Live 16:9 TV Question Mini-Preview -->
+            <div style="border-radius:14px;padding:16px 20px;background:${previewBg};color:#fff;display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <span class="badge" style="background:${th.acc};color:#fff">Q${idx + 1} • Round ${cur.round}</span>
+                  <span class="badge" style="background:rgba(255,255,255,0.2);color:#fff">⏱ ${cur.timer || 25}s</span>
+                  ${cur.doublePoints ? `<span class="badge" style="background:${th.sec};color:#1c1917">✨ 2× Double</span>` : ''}
+                  ${cur.finalWager ? `<span class="badge" style="background:#f59e0b;color:#1c1917">💰 Final Wager</span>` : ''}
+                </div>
+                <span style="font-size:0.74rem;opacity:0.85">Live TV Question Preview • ${cur.bg ? 'Custom BG' : 'Contest BG'}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+                <div style="flex:1;min-width:200px">
+                  <div id="qe-preview-q" style="font-family:${th.font || "'Fredoka', sans-serif"};font-size:1.2rem;font-weight:700;line-height:1.25">${cur.question || 'Enter your question...'}</div>
+                  ${cur.type !== 'short_answer' ? `
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
+                      ${(cur.type === 'true_false' ? ['True', 'False'] : nonEmpty).map((o, i) => `
+                        <div style="background:rgba(255,255,255,0.16);border:${o === cur.answer ? '2px solid ' + th.sec : '1px solid rgba(255,255,255,0.2)'};border-radius:8px;padding:4px 9px;font-size:0.76rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                          ${LETTERS[i]}. ${o}
+                        </div>`).join('')}
+                    </div>` : ''}
+                </div>
+                ${cur.media ? `
+                  <div style="border-radius:10px;overflow:hidden;background:rgba(0,0,0,0.25);border:2px solid rgba(255,255,255,0.25);flex-shrink:0">
+                    ${isSimImg(cur.media)
+                      ? `<img src="${cur.media}" style="width:140px;aspect-ratio:16/9;object-fit:cover;display:block"/>`
+                      : `<span style="font-size:2rem;padding:8px 12px;display:inline-block">${cur.media}</span>`}
+                  </div>` : ''}
+              </div>
+            </div>
+
+            <!-- 2-Column Workspace -->
+            <div style="display:grid;grid-template-columns:minmax(210px,260px) minmax(0,1fr);gap:14px;align-items:start">
+              <!-- Left Navigator -->
+              <div style="background:#f7f1e7;padding:10px;border-radius:14px;display:flex;flex-direction:column;gap:6px;max-height:460px;overflow-y:auto">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                  <strong style="font-size:0.84rem">Questions (${DECK.length})</strong>
+                  <button class="btn btn-secondary btn-sm" onclick="addSimQuestion()">➕ Add</button>
+                </div>
+                ${DECK.map((dq, i) => `
+                  <div onclick="state.qEditorIdx=${i};state.confirmDeleteQ=false;render()" style="display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:10px;cursor:pointer;background:${i === idx ? '#fff' : 'rgba(255,255,255,0.55)'};border:${i === idx ? '2px solid var(--accent)' : '1px solid #e2d9cb'}">
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:0.76rem;font-weight:800;display:flex;gap:4px;align-items:center">
+                        <span>Q${i + 1}</span>
+                        ${dq.bg ? '<span title="Custom BG">🖼️</span>' : ''}
+                        ${dq.media ? '<span title="Clue Media">📎</span>' : ''}
+                        ${dq.doublePoints ? '<span title="Double Points">2×</span>' : ''}
+                        ${dq.finalWager ? '<span title="Final Wager">💰</span>' : ''}
+                        ${dq.familyInsider ? '<span title="Family Insider">🏠</span>' : ''}
+                      </div>
+                      <div style="font-size:0.74rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${dq.question}</div>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:2px">
+                      <button class="btn btn-light btn-sm" style="padding:1px 5px;font-size:0.65rem" ${i === 0 ? 'disabled' : ''} onclick="event.stopPropagation();moveSimQuestion(${i},-1)">▲</button>
+                      <button class="btn btn-light btn-sm" style="padding:1px 5px;font-size:0.65rem" ${i === DECK.length - 1 ? 'disabled' : ''} onclick="event.stopPropagation();moveSimQuestion(${i},1)">▼</button>
+                    </div>
+                  </div>`).join('')}
+              </div>
+
+              <!-- Right Form -->
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <div style="display:flex;gap:8px;border-bottom:2px solid #ece3d5;padding-bottom:8px;flex-wrap:wrap">
+                  <button class="btn btn-sm ${state.qEditorTab === 'details' ? 'btn-primary' : 'btn-light'}" onclick="state.qEditorTab='details';render()">1. Question, Options &amp; Metadata</button>
+                  <button class="btn btn-sm ${state.qEditorTab === 'media' ? 'btn-primary' : 'btn-light'}" onclick="state.qEditorTab='media';render()">2. Clue Media &amp; TV Background</button>
+                </div>
+
+                ${state.qEditorTab === 'details' ? `
+                  <div style="display:grid;grid-template-columns:1.6fr 85px 95px;gap:8px">
+                    <div>
+                      <label style="font-size:0.76rem;font-weight:700">Question Type</label>
+                      <select class="input" onchange="changeSimQuestionType(${idx},this.value)">
+                        <option value="multiple_choice" ${cur.type === 'multiple_choice' ? 'selected' : ''}>Multiple Choice (A–D)</option>
+                        <option value="true_false" ${cur.type === 'true_false' ? 'selected' : ''}>True / False</option>
+                        <option value="short_answer" ${cur.type === 'short_answer' ? 'selected' : ''}>Short Answer</option>
+                        <option value="picture_emoji" ${cur.type === 'picture_emoji' ? 'selected' : ''}>Picture / GIF / Emoji</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style="font-size:0.76rem;font-weight:700">Round</label>
+                      <input class="input" type="number" min="1" value="${cur.round}" onchange="editSimQuestion(${idx},'round',Math.max(1,Number(this.value)||1))"/>
+                    </div>
+                    <div>
+                      <label style="font-size:0.76rem;font-weight:700">Timer (s)</label>
+                      <input class="input" type="number" min="5" max="180" value="${cur.timer || 25}" onchange="editSimQuestion(${idx},'timer',Math.max(5,Number(this.value)||25))"/>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style="font-size:0.76rem;font-weight:700">Question Text</label>
+                    <textarea class="input" rows="2" oninput="editSimQuestionLive(${idx},'question',this.value)">${cur.question || ''}</textarea>
+                  </div>
+
+                  ${(cur.type === 'multiple_choice' || cur.type === 'picture_emoji') ? `
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                      ${['A', 'B', 'C', 'D'].map((l, oi) => `
+                        <div>
+                          <label style="font-size:0.74rem;font-weight:700">Option ${l}</label>
+                          <input class="input" value="${escAttr(opts[oi])}" oninput="editSimQuestionOpt(${idx},${oi},this.value)"/>
+                        </div>`).join('')}
+                    </div>` : ''}
+
+                  <div>
+                    <label style="font-size:0.76rem;font-weight:700">Correct Answer (Host Only Until Reveal)</label>
+                    ${cur.type === 'true_false' ? `
+                      <select class="input" onchange="editSimQuestion(${idx},'answer',this.value)">
+                        <option value="True" ${cur.answer === 'True' ? 'selected' : ''}>True</option>
+                        <option value="False" ${cur.answer === 'False' ? 'selected' : ''}>False</option>
+                      </select>` : (cur.type === 'multiple_choice' && nonEmpty.length > 0) ? `
+                      <select class="input" onchange="editSimQuestion(${idx},'answer',this.value)">
+                        ${nonEmpty.map((o, oi) => `<option value="${escAttr(o)}" ${cur.answer === o ? 'selected' : ''}>${LETTERS[oi]}. ${o}</option>`).join('')}
+                      </select>` : `
+                      <input class="input" value="${escAttr(cur.answer || '')}" oninput="editSimQuestionLive(${idx},'answer',this.value)"/>`}
+                  </div>
+
+                  <div>
+                    <label style="font-size:0.76rem;font-weight:700">Answer Explanation / Fun Fact (Shown on TV on Reveal)</label>
+                    <textarea class="input" rows="2" oninput="editSimQuestionLive(${idx},'explanation',this.value)">${cur.explanation || ''}</textarea>
+                  </div>
+
+                  <div>
+                    <label style="font-size:0.76rem;font-weight:700">Private Host Note (Stella Only)</label>
+                    <input class="input" value="${escAttr(cur.note || '')}" oninput="editSimQuestionLive(${idx},'note',this.value)"/>
+                  </div>
+
+                  <div style="display:flex;flex-wrap:wrap;gap:14px;background:#f7f1e7;padding:9px 12px;border-radius:10px;font-size:0.82rem;font-weight:700">
+                    <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" ${cur.doublePoints ? 'checked' : ''} onchange="editSimQuestion(${idx},'doublePoints',this.checked)"/> ✨ Double Points (2×)</label>
+                    <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" ${cur.finalWager ? 'checked' : ''} onchange="editSimQuestion(${idx},'finalWager',this.checked)"/> 💰 Final Wager</label>
+                    <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" ${cur.familyInsider ? 'checked' : ''} onchange="editSimQuestion(${idx},'familyInsider',this.checked)"/> 🏠 Family Insider</label>
+                  </div>
+                ` : `
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">
+                    <div style="background:#f7f1e7;padding:12px;border-radius:14px;display:flex;flex-direction:column;gap:8px">
+                      <h3 style="font-size:0.96rem">Question Clue Media</h3>
+                      <div style="width:100%;aspect-ratio:16/9;border-radius:10px;background:#e7dfd2;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:2.2rem;color:#56645c;font-weight:700">
+                        ${isSimImg(cur.media) ? `<img src="${cur.media}" style="width:100%;height:100%;object-fit:cover"/>` : (cur.media ? cur.media : '<span style="font-size:0.8rem">No Clue Media</span>')}
+                      </div>
+                      <input class="input" value="${escAttr(cur.media || '')}" oninput="editSimQuestionLive(${idx},'media',this.value)" placeholder="Emoji clue (e.g. 🦌🔴✨) or URL"/>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button class="btn btn-primary btn-sm" onclick="openMediaPicker('qMedia',${idx})">🖼️ Choose Photo / GIF...</button>
+                        ${cur.media ? `<button class="btn btn-light btn-sm" onclick="editSimQuestion(${idx},'media','')">Clear</button>` : ''}
+                      </div>
+                    </div>
+
+                    <div style="background:#f7f1e7;padding:12px;border-radius:14px;display:flex;flex-direction:column;gap:8px">
+                      <h3 style="font-size:0.96rem">Per-Question TV Background</h3>
+                      <div style="width:100%;aspect-ratio:16/9;border-radius:10px;background:${isSimImg(cur.bg) ? '#111' : (cur.bg || '#e7dfd2')};overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:0.8rem;color:#56645c;font-weight:700">
+                        ${isSimImg(cur.bg) ? `<img src="${cur.bg}" style="width:100%;height:100%;object-fit:cover"/>` : (cur.bg ? '' : 'Inherits Contest Background')}
+                      </div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button class="btn btn-primary btn-sm" onclick="openMediaPicker('qBg',${idx})">🖼️ ${cur.bg ? 'Change Background...' : 'Choose Background...'}</button>
+                        ${cur.bg ? `<button class="btn btn-light btn-sm" onclick="editSimQuestion(${idx},'bg','')">Reset to Default</button>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                `}
+
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #ece3d5;padding-top:10px">
+                  <button class="btn btn-primary btn-sm" onclick="saveSimDeck()">💾 Save &amp; Sync to Google Sheet</button>
+                  <button class="btn btn-light btn-sm" style="margin-left:auto;color:#b91c1c" ${DECK.length <= 1 ? 'disabled' : ''} onclick="state.confirmDeleteQ=true;render()">🗑️ Delete Q${idx + 1}</button>
+                </div>
+
+                ${state.confirmDeleteQ ? `
+                  <div class="confirm-bar">
+                    <span><strong>Are you sure?</strong> Delete Question ${idx + 1} from “${state.activeDeckName}”?</span>
+                    <div style="display:flex;gap:6px">
+                      <button class="btn btn-primary btn-sm" onclick="deleteSimQuestion(${idx})">Yes, Delete</button>
+                      <button class="btn btn-light btn-sm" onclick="state.confirmDeleteQ=false;render()">Cancel</button>
+                    </div>
+                  </div>` : ''}
+              </div>
+            </div>
           </div>
         </div>`;
     }
 
     function renderPickerModal() {
       if (!state.pickerTarget) return '';
-      const qNum = DECK[state.pickerQIdx]?.round || 1;
+      const qNum = (state.pickerQIdx || 0) + 1;
+      const titleMap = {
+        logo: 'Choose Show Logo',
+        contestBg: 'Choose Contest-Wide Background',
+        qMedia: 'Choose Clue Photo / GIF for Question ' + qNum,
+        qBg: 'Choose TV Background for Question ' + qNum,
+      };
+      const applyLabelMap = {
+        logo: 'Apply as Show Logo',
+        contestBg: 'Apply as Contest Background',
+        qMedia: 'Apply as Q' + qNum + ' Clue Image',
+        qBg: 'Apply as Q' + qNum + ' Background',
+      };
+      const resolvedUrl = state.selectedMediaUrl || (state.pasteMediaUrl || '').trim();
       return `
         <div style="position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:95;display:flex;align-items:center;justify-content:center;padding:16px">
           <div class="card" style="width:100%;max-width:740px;max-height:88vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <h3>${state.pickerTarget === 'logo' ? 'Choose Show Logo' : state.pickerTarget === 'contestBg' ? 'Choose Contest-Wide Background' : 'Choose Background for Question ' + qNum}</h3>
+              <h3>${titleMap[state.pickerTarget] || 'Choose Media'}</h3>
               <button class="btn btn-light btn-sm" onclick="state.pickerTarget=null;render()">✕ Cancel</button>
             </div>
-            ${state.pickerTarget === 'questionBg' ? `
-              <div style="display:flex;align-items:center;gap:10px;background:#f7f1e7;padding:8px 12px;border-radius:10px">
-                <strong style="font-size:0.84rem">Apply to Question:</strong>
-                <select class="input" style="flex:1" onchange="state.pickerQIdx=Number(this.value);render()">
-                  ${DECK.map((dq, i) => `<option value="${i}" ${i === state.pickerQIdx ? 'selected' : ''}>Question ${dq.round} — ${dq.question.slice(0, 44)}</option>`).join('')}
-                </select>
-              </div>` : ''}
             <div style="display:flex;gap:8px">
               <button class="btn btn-sm ${(state.pickerTab || 'search') === 'search' ? 'btn-primary' : 'btn-light'}" onclick="state.pickerTab='search';render()">🔍 Search Photos &amp; GIFs</button>
-              <button class="btn btn-sm ${state.pickerTab === 'upload' ? 'btn-primary' : 'btn-light'}" onclick="state.pickerTab='upload';render()">📤 Upload from Computer</button>
+              <button class="btn btn-sm ${state.pickerTab === 'upload' ? 'btn-primary' : 'btn-light'}" onclick="state.pickerTab='upload';render()">📤 Upload from Computer / URL</button>
             </div>
             ${(state.pickerTab || 'search') === 'search' ? `
               <form onsubmit="event.preventDefault();searchSimMedia(state.mediaQuery)" style="display:flex;gap:8px">
-                <input class="input" value="${state.mediaQuery || ''}" oninput="state.mediaQuery=this.value" placeholder="Search photos &amp; GIFs (e.g. christmas, fireworks, autumn)..."/>
+                <input class="input" value="${escAttr(state.mediaQuery || '')}" oninput="state.mediaQuery=this.value" placeholder="Search photos &amp; GIFs (e.g. christmas, fireworks, autumn)..."/>
                 <button type="submit" class="btn btn-primary btn-sm">Search</button>
               </form>
               <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -1371,19 +1601,26 @@
               </div>
               <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px">
                 ${(state.mediaResults || []).slice(0, 9).map(m => `
-                  <button onclick="state.selectedMediaUrl='${m.url}';render()" style="padding:0;border:${state.selectedMediaUrl === m.url ? '3px solid var(--accent)' : '2px solid #e2d9cb'};border-radius:12px;overflow:hidden;background:#fff;cursor:pointer;text-align:left">
+                  <button onclick="state.selectedMediaUrl='${m.url}';state.pasteMediaUrl='';render()" style="padding:0;border:${state.selectedMediaUrl === m.url ? '3px solid var(--accent)' : '2px solid #e2d9cb'};border-radius:12px;overflow:hidden;background:#fff;cursor:pointer;text-align:left">
                     <div style="width:100%;aspect-ratio:16/9;overflow:hidden;background:#111"><img src="${m.url}" alt="${m.title}" style="width:100%;height:100%;object-fit:cover;display:block"/></div>
                     <div style="padding:6px 8px;font-size:0.78rem;font-weight:700;color:#1c2420;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.title}</div>
                   </button>`).join('')}
               </div>
             ` : `
-              <label class="btn btn-secondary" style="cursor:pointer;align-self:flex-start">📤 Choose Photo or GIF from Computer<input type="file" accept="image/*" hidden onchange="uploadSimMedia(event)"/></label>
-              ${state.selectedMediaUrl ? `<div style="width:100%;max-width:400px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:2px solid var(--accent)"><img src="${state.selectedMediaUrl}" style="width:100%;height:100%;object-fit:cover"/></div>` : ''}
+              <div style="background:#f7f1e7;padding:12px;border-radius:12px;display:flex;flex-direction:column;gap:8px">
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer;align-self:flex-start">📤 Choose Photo or GIF from Computer<input type="file" accept="image/*" hidden onchange="uploadSimMedia(event)"/></label>
+                ${state.uploadDriveNote ? `<div style="font-size:0.78rem;font-weight:700;color:#166534">${state.uploadDriveNote}</div>` : ''}
+              </div>
+              <div>
+                <label style="font-size:0.78rem;font-weight:700">Or Paste Image / GIF URL</label>
+                <input class="input" value="${escAttr(state.pasteMediaUrl || '')}" oninput="state.pasteMediaUrl=this.value;state.selectedMediaUrl=''" placeholder="https://example.com/photo.jpg"/>
+              </div>
+              ${resolvedUrl ? `<div style="width:100%;max-width:380px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:2px solid var(--accent)"><img src="${resolvedUrl}" style="width:100%;height:100%;object-fit:cover"/></div>` : ''}
             `}
             <div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #ece3d5;padding-top:10px">
               <button class="btn btn-light" onclick="state.pickerTarget=null;render()">Cancel</button>
-              <button class="btn btn-primary" ${!state.selectedMediaUrl ? 'disabled' : ''} onclick="applySelectedMedia()">
-                ${state.pickerTarget === 'logo' ? 'Apply as Show Logo' : state.pickerTarget === 'contestBg' ? 'Apply as Contest Background' : 'Apply to Question ' + qNum}
+              <button class="btn btn-primary" ${!resolvedUrl ? 'disabled' : ''} onclick="applySelectedMedia()">
+                ${applyLabelMap[state.pickerTarget] || 'Apply Image'}
               </button>
             </div>
           </div>
@@ -1393,6 +1630,98 @@
     function persistSimThemes() {
       try { localStorage.setItem('stella_custom_themes', JSON.stringify(THEMES)); } catch {}
     }
+    function persistSimDeck() {
+      try { localStorage.setItem('stella_custom_deck', JSON.stringify(DECK)); } catch {}
+    }
+
+    window.openQuestionEditor = () => {
+      state.showQuestionEditor = true;
+      state.qEditorTab = state.qEditorTab || 'details';
+      state.qEditorIdx = Math.max(0, Math.min(state.qEditorIdx || 0, DECK.length - 1));
+      state.confirmDeleteQ = false;
+      state.qEditorNotice = '';
+      render();
+    };
+    window.editSimQuestionLive = (idx, k, v) => {
+      if (!DECK[idx]) return;
+      DECK[idx][k] = v;
+      if (k === 'question') {
+        const el = document.getElementById('qe-preview-q');
+        if (el) el.textContent = v || 'Enter your question...';
+      }
+    };
+    window.editSimQuestion = (idx, k, v) => {
+      if (!DECK[idx]) return;
+      DECK[idx][k] = v;
+      persistSimDeck();
+      render();
+    };
+    window.editSimQuestionOpt = (idx, oi, v) => {
+      if (!DECK[idx]) return;
+      if (!Array.isArray(DECK[idx].options)) DECK[idx].options = ['', '', '', ''];
+      while (DECK[idx].options.length < 4) DECK[idx].options.push('');
+      const prev = DECK[idx].options[oi];
+      DECK[idx].options[oi] = v;
+      if (DECK[idx].answer === prev) DECK[idx].answer = v;
+    };
+    window.changeSimQuestionType = (idx, nextType) => {
+      const q = DECK[idx];
+      if (!q) return;
+      q.type = nextType;
+      if (nextType === 'true_false') { q.options = ['True', 'False']; q.answer = 'True'; }
+      else if (nextType === 'short_answer') { delete q.options; }
+      else if (!Array.isArray(q.options) || q.options.length < 2) { q.options = ['Option A', 'Option B', 'Option C', 'Option D']; q.answer = 'Option A'; }
+      persistSimDeck();
+      render();
+    };
+    window.addSimQuestion = () => {
+      DECK.push({
+        id: 'q-' + Date.now().toString(36),
+        round: DECK.length + 1,
+        type: 'multiple_choice',
+        question: 'New Trivia Question',
+        options: ['Option A', 'Option B', 'Option C', 'Option D'],
+        answer: 'Option A',
+        explanation: '',
+        timer: 25,
+        note: '',
+      });
+      state.qEditorIdx = DECK.length - 1;
+      state.qEditorTab = 'details';
+      state.confirmDeleteQ = false;
+      persistSimDeck();
+      state.qEditorNotice = `☁️ Added Question ${DECK.length} & synced "${state.activeDeckName}" to Google Sheet!`;
+      tone(523, 0.1); tone(784, 0.14, 0.08);
+      render();
+    };
+    window.moveSimQuestion = (idx, delta) => {
+      const target = idx + delta;
+      if (target < 0 || target >= DECK.length) return;
+      const [moved] = DECK.splice(idx, 1);
+      DECK.splice(target, 0, moved);
+      DECK.forEach((dq, i) => dq.round = i + 1);
+      state.qEditorIdx = target;
+      persistSimDeck();
+      state.qEditorNotice = `☁️ Reordered questions & synced "${state.activeDeckName}" to Google Sheet!`;
+      render();
+    };
+    window.deleteSimQuestion = (idx) => {
+      if (DECK.length <= 1) return;
+      DECK.splice(idx, 1);
+      DECK.forEach((dq, i) => dq.round = i + 1);
+      state.qEditorIdx = Math.max(0, idx - 1);
+      state.confirmDeleteQ = false;
+      persistSimDeck();
+      state.qEditorNotice = `☁️ Deleted question & synced "${state.activeDeckName}" (${DECK.length} Qs) to Google Sheet!`;
+      render();
+    };
+    window.saveSimDeck = () => {
+      persistSimDeck();
+      state.qEditorNotice = `☁️ Saved & synced "${state.activeDeckName}" (${DECK.length} Qs) to Google Sheet!`;
+      tone(523, 0.12); tone(784, 0.18, 0.09);
+      render();
+    };
+
     window.editThemeField = (k, v) => {
       THEMES[state.themeId][k] = v;
       if (k === 'title') {
@@ -1400,11 +1729,14 @@
         if (el) el.textContent = v;
         return;
       }
-      if (k === 'name') {
+      if (k === 'subtitle') {
         const sub = document.getElementById('studio-preview-sub');
+        if (sub) sub.textContent = v;
+        return;
+      }
+      if (k === 'name') {
         const btn = document.getElementById('studio-save-btn');
-        if (sub) sub.textContent = 'Live 16:9 TV Preview • ' + v;
-        if (btn) btn.textContent = '💾 Save Changes to “' + v + '”';
+        if (btn) btn.textContent = '💾 Save & Sync “' + v + '”';
         return;
       }
       if (k === 'logo') {
@@ -1417,6 +1749,7 @@
     window.saveThemeInPlace = () => {
       THEMES[state.themeId].colors = state.customColorsByTheme[state.themeId] || THEMES[state.themeId].colors;
       persistSimThemes();
+      state.studioNotice = `☁️ Saved & synced "${THEMES[state.themeId].name}" to Google Sheet (Themes tab)!`;
       tone(523, 0.12); tone(784, 0.18, 0.09);
       render();
     };
@@ -1424,18 +1757,20 @@
       const name = (state.saveAsName || '').trim();
       if (!name) return;
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36).slice(-3);
-      THEMES[slug] = { ...THEMES[state.themeId], id: slug, name };
+      THEMES[slug] = { ...THEMES[state.themeId], id: slug, name, colors: [...(state.customColorsByTheme[state.themeId] || THEMES[state.themeId].colors)] };
       state.themeId = slug;
       state.saveAsOpen = false;
       persistSimThemes();
+      state.studioNotice = `☁️ Created "${name}" & synced to Google Sheet (Themes tab)!`;
       tone(523, 0.12); tone(784, 0.18, 0.09);
       render();
     };
     window.createBlankTheme = () => {
       const slug = 'custom-' + Date.now().toString(36).slice(-4);
-      THEMES[slug] = { id: slug, name: 'New Custom Theme', title: "Stella's New Trivia", logo: '✨', bg: '#16324f', surf: '#20456b', acc: '#e85d4a', sec: '#f2b705', colors: ['#e85d4a', '#0284c7', '#f2b705', '#10b981'] };
+      THEMES[slug] = { id: slug, name: 'New Custom Theme', title: "Stella's New Trivia", subtitle: 'Family Trivia Showdown', logo: '✨', bg: '#16324f', surf: '#20456b', acc: '#e85d4a', sec: '#f2b705', anim: 'warm-studio', colors: ['#e85d4a', '#0284c7', '#f2b705', '#10b981'] };
       state.themeId = slug;
       persistSimThemes();
+      state.studioNotice = '☁️ Created new custom theme & synced to Themes tab!';
       syncUnjoinedPhones();
       render();
     };
@@ -1445,6 +1780,7 @@
       state.themeId = 'christmas';
       state.confirmDeleteTheme = false;
       persistSimThemes();
+      state.studioNotice = '☁️ Deleted custom theme & synced Themes tab!';
       syncUnjoinedPhones();
       render();
     };
@@ -1453,6 +1789,7 @@
       THEMES[id] = JSON.parse(JSON.stringify(DEFAULT_THEME_COPIES[id]));
       delete state.customColorsByTheme[id];
       persistSimThemes();
+      state.studioNotice = `☁️ Reset "${THEMES[id].name}" preset & synced Themes tab!`;
       syncUnjoinedPhones();
       render();
     };
@@ -1491,6 +1828,7 @@
               id: item.id,
               name: item.name,
               title: item.title || item.showTitle || item.name,
+              subtitle: item.subtitle || 'Family Trivia Showdown',
               logo: item.logo || item.logoEmoji || '✨',
               logoImg: item.logoImg || item.logoImageUrl || '',
               bgImg: item.bgImg || item.contestBackgroundUrl || '',
@@ -1499,12 +1837,13 @@
               acc: item.acc || item.accent || '#e85d4a',
               sec: item.sec || item.accentSecondary || '#f2b705',
               font: item.font || item.fontDisplay || "'Fredoka', sans-serif",
+              anim: item.anim || item.backgroundStyle || 'warm-studio',
               colors: Array.isArray(item.colors || item.teamColors) ? (item.colors || item.teamColors) : ['#e85d4a', '#0284c7', '#f2b705', '#10b981'],
             };
             count++;
           });
           persistSimThemes();
-          state.studioNotice = count > 0 ? `✅ Imported ${count} theme${count === 1 ? '' : 's'}!` : '⚠️ No valid themes found in JSON.';
+          state.studioNotice = count > 0 ? `✅ Imported ${count} theme${count === 1 ? '' : 's'} & synced!` : '⚠️ No valid themes found in JSON.';
           tone(523, 0.12); tone(784, 0.18, 0.08);
           render();
         } catch {
@@ -1519,15 +1858,30 @@
       state.pickerQIdx = qIdx;
       state.pickerTab = 'search';
       state.selectedMediaUrl = '';
+      state.pasteMediaUrl = '';
+      state.uploadDriveNote = '';
       render();
     };
     window.applySelectedMedia = () => {
-      const url = state.selectedMediaUrl;
+      const url = state.selectedMediaUrl || (state.pasteMediaUrl || '').trim();
       if (!url) return;
-      if (state.pickerTarget === 'logo') THEMES[state.themeId].logoImg = url;
-      else if (state.pickerTarget === 'contestBg') THEMES[state.themeId].bgImg = url;
-      else if (state.pickerTarget === 'questionBg') DECK[state.pickerQIdx].bg = url;
-      persistSimThemes();
+      if (state.pickerTarget === 'logo') {
+        THEMES[state.themeId].logoImg = url;
+        persistSimThemes();
+        state.studioNotice = '☁️ Show logo updated & synced to Themes tab!';
+      } else if (state.pickerTarget === 'contestBg') {
+        THEMES[state.themeId].bgImg = url;
+        persistSimThemes();
+        state.studioNotice = '☁️ Contest background updated & synced to Themes tab!';
+      } else if (state.pickerTarget === 'qMedia') {
+        DECK[state.pickerQIdx].media = url;
+        persistSimDeck();
+        state.qEditorNotice = `☁️ Saved Clue Image for Q${state.pickerQIdx + 1} & synced to Google Sheet!`;
+      } else if (state.pickerTarget === 'qBg') {
+        DECK[state.pickerQIdx].bg = url;
+        persistSimDeck();
+        state.qEditorNotice = `☁️ Saved TV Background for Q${state.pickerQIdx + 1} & synced to Google Sheet!`;
+      }
       state.pickerTarget = null;
       tone(660, 0.12);
       render();
@@ -1536,7 +1890,12 @@
       const f = ev.target.files?.[0];
       if (!f) return;
       const r = new FileReader();
-      r.onload = () => { state.selectedMediaUrl = r.result; render(); };
+      r.onload = () => {
+        state.selectedMediaUrl = r.result;
+        state.pasteMediaUrl = '';
+        state.uploadDriveNote = `☁️ "${f.name}" ready (hosted in Google Drive → Family Trivia Images/ when Sheet webhook is active)`;
+        render();
+      };
       r.readAsDataURL(f);
     };
     window.searchSimMedia = async (q) => {
