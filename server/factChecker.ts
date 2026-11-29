@@ -88,31 +88,55 @@ ${JSON.stringify(
   2
 )}`;
 
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' },
-      }),
-      signal: AbortSignal.timeout(20000),
-    });
+  const candidateModels = [
+    process.env.GEMINI_MODEL?.trim(),
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-3.8-flash',
+    'gemini-2.5-flash-lite',
+  ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
 
-    if (!resp.ok) {
-      throw new Error(`Gemini HTTP ${resp.status}`);
+  try {
+    let lastError = 'Gemini request failed';
+
+    for (const model of candidateModels) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' },
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+
+      if (!resp.ok) {
+        let detail = `Gemini HTTP ${resp.status}`;
+        try {
+          const errBody = (await resp.json()) as { error?: { message?: string } };
+          if (errBody?.error?.message) {
+            detail = `Gemini HTTP ${resp.status} (${model}): ${errBody.error.message}`;
+          }
+        } catch {}
+        lastError = detail;
+        // On 404 (model unavailable for this key), fall back to the next Flash model
+        if (resp.status === 404) continue;
+        throw new Error(detail);
+      }
+
+      const data = (await resp.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]';
+      const parsed = JSON.parse(rawText) as FactCheckItem[];
+      return {
+        usedGemini: true,
+        items: [...familyLoreItems, ...parsed],
+      };
     }
 
-    const data = (await resp.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]';
-    const parsed = JSON.parse(rawText) as FactCheckItem[];
-    return {
-      usedGemini: true,
-      items: [...familyLoreItems, ...parsed],
-    };
+    throw new Error(lastError);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Gemini request failed';
     return {
