@@ -18,15 +18,17 @@ import {
   Trophy,
   Unlock,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { createGameSocket } from '../lib/socket.js';
+import { tvSounds, unlockAudio } from '../lib/sound.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
 import { ThemeStudio } from '../components/ThemeStudio.js';
 import { QuestionEditorModal } from '../components/QuestionEditorModal.js';
 import { DeckImporter } from '../components/DeckImporter.js';
 import { DEFAULT_THEME_ID, STARTER_THEMES } from '../../shared/themes.js';
-import { SOUNDBOARD_ITEMS, type HostRoomState } from '../../shared/types.js';
+import { SOUNDBOARD_ITEMS, type HostRoomState, type SoundEffectId } from '../../shared/types.js';
 import type { Socket } from 'socket.io-client';
 
 export const HostPage: React.FC = () => {
@@ -45,11 +47,14 @@ export const HostPage: React.FC = () => {
     delta: number;
   } | null>(null);
 
-  // Host Chat, Theme Studio Modal, Question Editor Modal, Deck Importer & PIN Gate
+  // Host Chat, Theme Studio Modal, Question Editor Modal, Deck Importer, Audio & PIN Gate
   const [chatText, setChatText] = useState('');
   const [studioOpen, setStudioOpen] = useState(false);
   const [questionEditorOpen, setQuestionEditorOpen] = useState(false);
   const [importerOpen, setImporterOpen] = useState(false);
+  const [soundMuted, setSoundMuted] = useState(false);
+  const soundMutedRef = useRef(soundMuted);
+  soundMutedRef.current = soundMuted;
   const [hostUnlocked, setHostUnlocked] = useState(() => {
     if (typeof window === 'undefined') return true;
     // Automatically unlock inside /sim iframe or when unlocked earlier in this browser session
@@ -107,6 +112,26 @@ export const HostPage: React.FC = () => {
     }
 
     socket.on('host_state', (next: HostRoomState) => setState(next));
+    socket.on('answer_submitted', () => {
+      if (!soundMutedRef.current) tvSounds.lockIn();
+    });
+    socket.on('all_answers_in', () => {
+      if (!soundMutedRef.current) tvSounds.allAnswersIn();
+    });
+    socket.on('answer_revealed', () => {
+      if (!soundMutedRef.current) tvSounds.reveal();
+    });
+    socket.on('scoreboard_shown', () => {
+      if (!soundMutedRef.current) tvSounds.scoreboard();
+    });
+    socket.on('sound_effect', (payload: { soundId: SoundEffectId }) => {
+      if (!soundMutedRef.current && payload?.soundId) {
+        tvSounds.playEffect(payload.soundId);
+      }
+    });
+    socket.on('mascot_reacted', () => {
+      if (!soundMutedRef.current) tvSounds.lockIn();
+    });
     return () => {
       socket.disconnect();
     };
@@ -244,6 +269,21 @@ export const HostPage: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setSoundMuted((m) => {
+                  const next = !m;
+                  if (!next) void unlockAudio();
+                  return next;
+                });
+              }}
+              title={soundMuted ? 'Unmute Host Audio' : 'Mute Host Audio (avoid echo with TV)'}
+            >
+              {soundMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+              {soundMuted ? 'Audio Muted' : 'Audio On'}
+            </button>
             <button
               type="button"
               className={`btn btn-sm ${state.settings.roomLocked ? 'btn-primary' : 'btn-ghost'}`}
@@ -640,10 +680,10 @@ export const HostPage: React.FC = () => {
             </section>
           )}
 
-        {/* TV SOUNDBOARD */}
+        {/* SOUNDBOARD */}
         <section className="card-dark">
           <div style={{ fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Volume2 size={17} /> Host Soundboard (Plays Through Living Room TV)
+            <Volume2 size={17} /> Host Soundboard (Plays on TV, Host &amp; Unmuted Phones)
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {SOUNDBOARD_ITEMS.map((item) => (
@@ -651,7 +691,10 @@ export const HostPage: React.FC = () => {
                 key={item.id}
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => emit('trigger_sound', { soundId: item.id })}
+                onClick={() => {
+                  void unlockAudio();
+                  emit('trigger_sound', { soundId: item.id });
+                }}
               >
                 {item.emoji} {item.label}
               </button>

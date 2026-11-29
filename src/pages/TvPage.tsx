@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Flame, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { createGameSocket } from '../lib/socket.js';
-import { tvSounds } from '../lib/sound.js';
+import { isAudioUnlocked, onAudioUnlocked, tvSounds, unlockAudio } from '../lib/sound.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
 import { ConfettiBurst } from '../components/ConfettiBurst.js';
@@ -17,10 +17,15 @@ export const TvPage: React.FC = () => {
   const [state, setState] = useState<PublicRoomState | null>(null);
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState(() => isAudioUnlocked());
   const [confettiKey, setConfettiKey] = useState(0);
   const [lanIp, setLanIp] = useState<string | null>(null);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+
+  useEffect(() => {
+    return onAudioUnlocked(() => setAudioUnlocked(true));
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -158,10 +163,35 @@ export const TvPage: React.FC = () => {
               <span style={{ fontSize: '0.78rem', opacity: 0.75, letterSpacing: '0.04em' }}>CODE</span>
               <span>{state.roomCode}</span>
             </div>
+            {!muted && !audioUnlocked && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={async () => {
+                  const ok = await unlockAudio();
+                  if (ok) {
+                    setAudioUnlocked(true);
+                    tvSounds.lockIn();
+                  }
+                }}
+              >
+                <Volume2 size={16} /> Click to Enable TV Audio
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => setMuted((m) => !m)}
+              onClick={() => {
+                setMuted((m) => {
+                  const next = !m;
+                  if (!next) {
+                    void unlockAudio().then((ok) => {
+                      if (ok) setAudioUnlocked(true);
+                    });
+                  }
+                  return next;
+                });
+              }}
               aria-label={muted ? 'Unmute TV audio' : 'Mute TV audio'}
             >
               {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}

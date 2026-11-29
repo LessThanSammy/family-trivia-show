@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Check, Flame, Lock, MessageSquare, PartyPopper, Send, Trophy } from 'lucide-react';
+import { Check, Flame, Lock, MessageSquare, PartyPopper, Send, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { createGameSocket } from '../lib/socket.js';
+import { tvSounds, unlockAudio } from '../lib/sound.js';
 import { ThemeStage } from '../components/ThemeStage.js';
 import { AvatarBuilder } from '../components/AvatarBuilder.js';
 import { AnimalAvatar } from '../components/AnimalAvatar.js';
@@ -13,6 +14,7 @@ import {
   type AvatarConfig,
   type ExpressionType,
   type PublicRoomState,
+  type SoundEffectId,
   type Team,
 } from '../../shared/types.js';
 import type { Socket } from 'socket.io-client';
@@ -41,6 +43,9 @@ export const PlayerPage: React.FC = () => {
   const [wagerAmount, setWagerAmount] = useState(250);
   const [chatText, setChatText] = useState('');
   const [confettiKey, setConfettiKey] = useState(0);
+  const [soundMuted, setSoundMuted] = useState(false);
+  const soundMutedRef = useRef(soundMuted);
+  soundMutedRef.current = soundMuted;
 
   useEffect(() => {
     const socket = createGameSocket();
@@ -48,6 +53,20 @@ export const PlayerPage: React.FC = () => {
 
     socket.on('room_state', (next: PublicRoomState) => setRoomState(next));
     socket.on('confetti_burst', () => setConfettiKey((k) => k + 1));
+    socket.on('all_answers_in', () => {
+      if (!soundMutedRef.current) tvSounds.allAnswersIn();
+    });
+    socket.on('answer_revealed', () => {
+      if (!soundMutedRef.current) tvSounds.reveal();
+    });
+    socket.on('scoreboard_shown', () => {
+      if (!soundMutedRef.current) tvSounds.scoreboard();
+    });
+    socket.on('sound_effect', (payload: { soundId: SoundEffectId }) => {
+      if (!soundMutedRef.current && payload?.soundId) {
+        tvSounds.playEffect(payload.soundId);
+      }
+    });
 
     return () => {
       socket.disconnect();
@@ -101,6 +120,7 @@ export const PlayerPage: React.FC = () => {
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!socketRef.current) return;
+    void unlockAudio();
     setError('');
     socketRef.current.emit(
       'join_team',
@@ -118,6 +138,8 @@ export const PlayerPage: React.FC = () => {
 
   const handleSubmitAnswer = (answer: string) => {
     if (!socketRef.current || !myTeam || !roomState || !answer.trim()) return;
+    void unlockAudio();
+    if (!soundMutedRef.current) tvSounds.lockIn();
     socketRef.current.emit(
       'submit_answer',
       { roomCode: roomState.roomCode, teamId: myTeam.id, answer },
@@ -272,6 +294,21 @@ export const PlayerPage: React.FC = () => {
               {liveMe && liveMe.streak >= 2 ? ` • 🔥 ${liveMe.streak}x streak` : ''}
             </div>
           </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setSoundMuted((m) => {
+                const next = !m;
+                if (!next) void unlockAudio();
+                return next;
+              });
+            }}
+            aria-label={soundMuted ? 'Unmute phone audio' : 'Mute phone audio'}
+            title={soundMuted ? 'Unmute audio' : 'Mute audio'}
+          >
+            {soundMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
           {canViewPhoneScoreboard &&
             roomState?.phase !== 'scoreboard' &&
             roomState?.phase !== 'finished' && (

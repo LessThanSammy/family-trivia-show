@@ -1,6 +1,13 @@
 import type { SoundEffectId } from '../../shared/types.js';
 
 let audioCtx: AudioContext | null = null;
+const unlockListeners = new Set<() => void>();
+
+function notifyIfUnlocked() {
+  if (audioCtx && audioCtx.state === 'running') {
+    unlockListeners.forEach((fn) => fn());
+  }
+}
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -11,9 +18,55 @@ function getCtx(): AudioContext | null {
     if (AudioCtx) audioCtx = new AudioCtx();
   }
   if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
+    audioCtx
+      .resume()
+      .then(() => notifyIfUnlocked())
+      .catch(() => {});
   }
   return audioCtx;
+}
+
+export async function unlockAudio(): Promise<boolean> {
+  const ctx = getCtx();
+  if (!ctx) return false;
+  try {
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    // Silent 1-sample buffer unlock trick for Safari / iOS Safari
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start(0);
+    notifyIfUnlocked();
+    return ctx.state === 'running';
+  } catch {
+    return false;
+  }
+}
+
+export function isAudioUnlocked(): boolean {
+  return Boolean(audioCtx && audioCtx.state === 'running');
+}
+
+export function onAudioUnlocked(cb: () => void): () => void {
+  unlockListeners.add(cb);
+  return () => unlockListeners.delete(cb);
+}
+
+// Automatically unlock AudioContext on the first user tap/click/keypress in any tab
+if (typeof window !== 'undefined') {
+  const handleFirstGesture = () => {
+    void unlockAudio().then((ok) => {
+      if (ok) {
+        window.removeEventListener('pointerdown', handleFirstGesture, true);
+        window.removeEventListener('keydown', handleFirstGesture, true);
+      }
+    });
+  };
+  window.addEventListener('pointerdown', handleFirstGesture, true);
+  window.addEventListener('keydown', handleFirstGesture, true);
 }
 
 function playTone(
