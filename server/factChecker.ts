@@ -4,6 +4,8 @@ export interface FactCheckItem {
   questionId: string;
   status: 'verified' | 'heads_up' | 'family_lore';
   reason: string;
+  suggestedQuestion?: string;
+  suggestedOptions?: string[];
   suggestedAnswer?: string;
   suggestedExplanation?: string;
 }
@@ -63,13 +65,16 @@ export async function factCheckQuestions(questions: Question[]): Promise<FactChe
   }
 
   const prompt = `You are a careful, family-friendly trivia fact-checker.
-For each trivia question below, verify BOTH the "correctAnswer" AND the "answerExplanation" (background info/history) for factual accuracy, ambiguity, or outdated details.
+For each trivia question below, verify the question wording, options, "correctAnswer", AND "answerExplanation" (background info/history) for factual accuracy, ambiguity, or outdated details.
+If status is "heads_up" (inaccurate, misleading, or ambiguous), provide a corrected, fun, family-friendly alternative example (suggestedQuestion, suggestedOptions if multiple choice, suggestedAnswer, and suggestedExplanation).
 Return ONLY a valid JSON array of objects with schema:
 [
   {
     "questionId": "q1",
     "status": "verified" | "heads_up",
     "reason": "Brief 1-sentence note",
+    "suggestedQuestion": "Optional improved/corrected question wording if heads_up",
+    "suggestedOptions": ["Optional", "4", "corrected", "options"],
     "suggestedAnswer": "Optional corrected answer if heads_up",
     "suggestedExplanation": "Optional corrected explanation if heads_up"
   }
@@ -79,6 +84,7 @@ Questions to check:
 ${JSON.stringify(
   toCheck.map((q) => ({
     questionId: q.id,
+    type: q.type,
     question: q.question,
     options: q.options,
     correctAnswer: q.correctAnswer,

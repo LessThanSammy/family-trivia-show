@@ -553,6 +553,25 @@ app.post('/api/questions/save', async (req, res) => {
   res.json({ ok: true, deckName, questions: room?.questions ?? updated, sync });
 });
 
+app.post('/api/questions/factcheck', async (req, res) => {
+  const question = req.body?.question as Question | undefined;
+  if (!question || !question.question?.trim()) {
+    res.status(400).json({ ok: false, error: 'Please enter a question to verify.' });
+    return;
+  }
+  const factCheck = await factCheckQuestions([
+    {
+      ...question,
+      id: question.id || 'draft-q',
+    },
+  ]);
+  res.json({
+    ok: true,
+    usedGemini: factCheck.usedGemini,
+    item: factCheck.items[0] ?? null,
+  });
+});
+
 app.post('/api/decks/factcheck', async (req, res) => {
   const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
   const room = engine.getRoom(roomCode);

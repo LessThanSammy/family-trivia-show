@@ -202,6 +202,7 @@ Clicking **📝 Edit Questions** on the Host screen opens a matching modal works
   - **Question Images & Media (Slot-First)**:
     - **Question Clue Media (`media`)**: Emoji text input OR **🖼️ Choose Photo / GIF...** via the Shared Media Picker (with live preview + Clear button).
     - **Per-Question TV Background (`question_background`)**: 16:9 preview (or *"Inherits Contest Background"*) with **🖼️ Choose Background...** via the Shared Media Picker + **Reset to Default**.
+- **Inline AI Fact-Check & Alternative Suggestion (`✨ Verify with AI`)**: Right inside the Question Editor, Stella can click **✨ Verify with AI** on any new or edited question before saving. Gemini checks the question wording, options, correct answer, and explanation — showing **Verified ✅** or **Heads-Up ⚠️** with a ready-to-use **alternative example** (suggested question, options, answer, and explanation) and a 1-click **✨ Apply Suggested Alternative** button (or **Keep Mine**).
 - **Auto-Save & Sync**: Clicking **💾 Save Changes** (and Delete/Reorder actions) updates the live room immediately, persists the deck locally on the server (`data/decks.json`), and automatically syncs the full updated Question Deck tab back to the Master Google Sheet (showing an inline sync status badge, with graceful local fallback if the webhook isn't configured).
 
 ### C. Shared Media Picker Modal & Google Drive Image Hosting

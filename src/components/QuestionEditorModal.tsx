@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
   Cloud,
   FileEdit,
+  Home,
   Image,
   Plus,
   Save,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -15,6 +18,16 @@ import type { Question, QuestionType, ThemeConfig } from '../../shared/types.js'
 import { MediaPickerModal } from './MediaPickerModal.js';
 
 type PickerSlot = 'media' | 'background' | null;
+
+interface SingleFactCheckItem {
+  questionId: string;
+  status: 'verified' | 'heads_up' | 'family_lore';
+  reason: string;
+  suggestedQuestion?: string;
+  suggestedOptions?: string[];
+  suggestedAnswer?: string;
+  suggestedExplanation?: string;
+}
 
 type SyncBadge =
   | { state: 'idle' }
@@ -59,6 +72,11 @@ export const QuestionEditorModal: React.FC<Props> = ({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [syncBadge, setSyncBadge] = useState<SyncBadge>({ state: 'idle' });
   const [dirty, setDirty] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<{
+    usedGemini: boolean;
+    item: SingleFactCheckItem;
+  } | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -69,8 +87,13 @@ export const QuestionEditorModal: React.FC<Props> = ({
       setConfirmDelete(false);
       setDirty(false);
       setSyncBadge({ state: 'idle' });
+      setVerifyResult(null);
     }
   }, [open, questions]);
+
+  useEffect(() => {
+    setVerifyResult(null);
+  }, [selectedId]);
 
   if (!open) return null;
 
@@ -803,7 +826,134 @@ export const QuestionEditorModal: React.FC<Props> = ({
                 </div>
               )}
 
-              {/* Bottom Save & Delete Bar */}
+              {/* Inline AI Verification Result Card */}
+              {verifyResult && (
+                <div
+                  style={{
+                    borderRadius: 12,
+                    padding: '12px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    background:
+                      verifyResult.item.status === 'verified'
+                        ? '#dcfce7'
+                        : verifyResult.item.status === 'family_lore'
+                        ? '#f3ede2'
+                        : '#fef3c7',
+                    border:
+                      verifyResult.item.status === 'verified'
+                        ? '1px solid #86efac'
+                        : verifyResult.item.status === 'family_lore'
+                        ? '1px solid #d6cbb8'
+                        : '1px solid #f59e0b',
+                    color: '#1c2420',
+                    fontSize: '0.84rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {verifyResult.item.status === 'verified' ? (
+                        <>
+                          <CheckCircle2 size={16} color="#15803d" /> Verified
+                          {verifyResult.usedGemini ? ' by Gemini AI' : ' Locally'}
+                        </>
+                      ) : verifyResult.item.status === 'family_lore' ? (
+                        <>
+                          <Home size={16} /> Family Insider (Skipped)
+                        </>
+                      ) : (
+                        <>
+                          <AlertTriangle size={16} color="#b45309" /> Heads-Up — Suggested Alternative
+                        </>
+                      )}
+                    </strong>
+                    <button
+                      type="button"
+                      className="btn btn-light btn-sm"
+                      onClick={() => setVerifyResult(null)}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <div>{verifyResult.item.reason}</div>
+
+                  {verifyResult.item.status === 'heads_up' &&
+                    (verifyResult.item.suggestedQuestion ||
+                      verifyResult.item.suggestedAnswer ||
+                      verifyResult.item.suggestedExplanation ||
+                      (verifyResult.item.suggestedOptions && verifyResult.item.suggestedOptions.length > 0)) && (
+                      <div
+                        style={{
+                          background: 'rgba(255,255,255,0.75)',
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                          fontSize: '0.82rem',
+                        }}
+                      >
+                        {verifyResult.item.suggestedQuestion && (
+                          <div>
+                            <strong>Suggested Question:</strong> {verifyResult.item.suggestedQuestion}
+                          </div>
+                        )}
+                        {verifyResult.item.suggestedOptions &&
+                          verifyResult.item.suggestedOptions.length > 0 && (
+                            <div>
+                              <strong>Suggested Options:</strong>{' '}
+                              {verifyResult.item.suggestedOptions.join(' • ')}
+                            </div>
+                          )}
+                        {verifyResult.item.suggestedAnswer && (
+                          <div>
+                            <strong>Suggested Answer:</strong> {verifyResult.item.suggestedAnswer}
+                          </div>
+                        )}
+                        {verifyResult.item.suggestedExplanation && (
+                          <div>
+                            <strong>Suggested Explanation:</strong>{' '}
+                            {verifyResult.item.suggestedExplanation}
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => {
+                              const s = verifyResult.item;
+                              const patch: Partial<Question> = {};
+                              if (s.suggestedQuestion) patch.question = s.suggestedQuestion;
+                              if (
+                                Array.isArray(s.suggestedOptions) &&
+                                s.suggestedOptions.length > 0 &&
+                                (current.type === 'multiple_choice' || current.type === 'picture_emoji')
+                              ) {
+                                patch.options = s.suggestedOptions;
+                              }
+                              if (s.suggestedAnswer) patch.correctAnswer = s.suggestedAnswer;
+                              if (s.suggestedExplanation) patch.answerExplanation = s.suggestedExplanation;
+                              updateCurrent(patch);
+                              setVerifyResult(null);
+                            }}
+                          >
+                            <Sparkles size={14} /> Apply Suggested Alternative
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-light btn-sm"
+                            onClick={() => setVerifyResult(null)}
+                          >
+                            Keep Mine
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                </div>
+              )}
+
+              {/* Bottom Save, Verify & Delete Bar */}
               <div
                 style={{
                   display: 'flex',
@@ -820,6 +970,51 @@ export const QuestionEditorModal: React.FC<Props> = ({
                   onClick={() => void persistQuestions(list)}
                 >
                   <Save size={16} /> {dirty ? 'Save & Sync Changes*' : 'Save & Sync to Sheet'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={verifying || !current.question.trim()}
+                  onClick={async () => {
+                    setVerifying(true);
+                    setVerifyResult(null);
+                    try {
+                      const resp = await fetch('/api/questions/factcheck', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ question: current }),
+                      });
+                      const data = await resp.json();
+                      if (resp.ok && data.ok && data.item) {
+                        setVerifyResult({
+                          usedGemini: Boolean(data.usedGemini),
+                          item: data.item,
+                        });
+                      } else {
+                        setVerifyResult({
+                          usedGemini: false,
+                          item: {
+                            questionId: current.id,
+                            status: 'heads_up',
+                            reason: data.error ?? 'Could not verify this question.',
+                          },
+                        });
+                      }
+                    } catch {
+                      setVerifyResult({
+                        usedGemini: false,
+                        item: {
+                          questionId: current.id,
+                          status: 'heads_up',
+                          reason: 'Could not reach server for AI verification.',
+                        },
+                      });
+                    } finally {
+                      setVerifying(false);
+                    }
+                  }}
+                >
+                  <Sparkles size={15} /> {verifying ? 'Verifying with AI...' : 'Verify with AI'}
                 </button>
                 <button
                   type="button"

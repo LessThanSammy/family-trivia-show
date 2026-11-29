@@ -1545,8 +1545,29 @@
                   </div>
                 `}
 
+                ${state.qVerifyResult && state.qVerifyResult.qIdx === idx ? `
+                  <div style="border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:0.82rem;background:${state.qVerifyResult.status === 'verified' ? '#dcfce7' : state.qVerifyResult.status === 'family_lore' ? '#f3ede2' : '#fef3c7'};border:1px solid ${state.qVerifyResult.status === 'verified' ? '#86efac' : state.qVerifyResult.status === 'family_lore' ? '#d6cbb8' : '#f59e0b'};color:#1c2420">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                      <strong>${state.qVerifyResult.status === 'verified' ? '✅ Verified by Gemini AI' : state.qVerifyResult.status === 'family_lore' ? '🏠 Family Insider (Skipped)' : '⚠️ Heads-Up — Suggested Alternative'}</strong>
+                      <button class="btn btn-light btn-sm" onclick="state.qVerifyResult=null;render()">Dismiss</button>
+                    </div>
+                    <div>${state.qVerifyResult.reason}</div>
+                    ${state.qVerifyResult.status === 'heads_up' && state.qVerifyResult.suggestedQuestion ? `
+                      <div style="background:rgba(255,255,255,0.8);padding:8px 10px;border-radius:8px;display:flex;flex-direction:column;gap:3px;font-size:0.8rem">
+                        <div><strong>Suggested Question:</strong> ${state.qVerifyResult.suggestedQuestion}</div>
+                        ${state.qVerifyResult.suggestedOptions ? `<div><strong>Suggested Options:</strong> ${state.qVerifyResult.suggestedOptions.join(' • ')}</div>` : ''}
+                        <div><strong>Suggested Answer:</strong> ${state.qVerifyResult.suggestedAnswer}</div>
+                        <div><strong>Suggested Explanation:</strong> ${state.qVerifyResult.suggestedExplanation}</div>
+                        <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
+                          <button class="btn btn-primary btn-sm" onclick="applySimVerifySuggestion(${idx})">✨ Apply Suggested Alternative</button>
+                          <button class="btn btn-light btn-sm" onclick="state.qVerifyResult=null;render()">Keep Mine</button>
+                        </div>
+                      </div>` : ''}
+                  </div>` : ''}
+
                 <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #ece3d5;padding-top:10px">
                   <button class="btn btn-primary btn-sm" onclick="saveSimDeck()">💾 Save &amp; Sync to Google Sheet</button>
+                  <button class="btn btn-secondary btn-sm" onclick="verifySimQuestion(${idx})">✨ Verify with AI</button>
                   <button class="btn btn-light btn-sm" style="margin-left:auto;color:#b91c1c" ${DECK.length <= 1 ? 'disabled' : ''} onclick="state.confirmDeleteQ=true;render()">🗑️ Delete Q${idx + 1}</button>
                 </div>
 
@@ -1719,6 +1740,44 @@
       persistSimDeck();
       state.qEditorNotice = `☁️ Saved & synced "${state.activeDeckName}" (${DECK.length} Qs) to Google Sheet!`;
       tone(523, 0.12); tone(784, 0.18, 0.09);
+      render();
+    };
+    window.verifySimQuestion = (idx) => {
+      const q = DECK[idx];
+      if (!q) return;
+      if (q.familyInsider) {
+        state.qVerifyResult = { qIdx: idx, status: 'family_lore', reason: 'Marked as Family Insider trivia — skipped AI fact-checking.' };
+      } else if (!q.question || q.question === 'New Trivia Question' || !q.explanation || q.explanation.length < 10) {
+        state.qVerifyResult = {
+          qIdx: idx,
+          status: 'heads_up',
+          reason: 'This question looks like a draft or is missing a verified explanation — here is a fun, fact-checked holiday alternative!',
+          suggestedQuestion: 'Which country gifted the giant Christmas tree displayed in London’s Trafalgar Square every year since 1947?',
+          suggestedOptions: ['Norway', 'Canada', 'Germany', 'Switzerland'],
+          suggestedAnswer: 'Norway',
+          suggestedExplanation: 'Oslo, Norway has gifted a Norwegian spruce to London every year since 1947 to thank Britain for its support during WWII.',
+        };
+      } else {
+        state.qVerifyResult = {
+          qIdx: idx,
+          status: 'verified',
+          reason: 'Question, correct answer, and explanation look accurate and family-friendly!',
+        };
+      }
+      tone(660, 0.1);
+      render();
+    };
+    window.applySimVerifySuggestion = (idx) => {
+      const s = state.qVerifyResult;
+      const q = DECK[idx];
+      if (!s || !q) return;
+      if (s.suggestedQuestion) q.question = s.suggestedQuestion;
+      if (s.suggestedOptions && (q.type === 'multiple_choice' || q.type === 'picture_emoji')) q.options = [...s.suggestedOptions];
+      if (s.suggestedAnswer) q.answer = s.suggestedAnswer;
+      if (s.suggestedExplanation) q.explanation = s.suggestedExplanation;
+      state.qVerifyResult = null;
+      persistSimDeck();
+      state.qEditorNotice = '✨ Applied AI-suggested alternative! Click Save & Sync to push to Google Sheet.';
       render();
     };
 
