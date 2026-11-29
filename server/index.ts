@@ -87,6 +87,10 @@ app.post('/api/decks/import-sheet', async (req, res) => {
     const url = String(req.body?.url ?? '').trim();
     const parsed = await fetchGoogleSheetDeck(url);
     if (roomCode && engine.loadDeck(roomCode, parsed.questions, parsed.settings)) {
+      if (parsed.themeOverride) {
+        const base = engine.themeStore.getTheme(parsed.settings.themeId ?? 'christmas');
+        engine.saveAndApplyTheme(roomCode, { ...base, ...parsed.themeOverride, id: parsed.settings.themeId ?? base.id });
+      }
       broadcastRoom(roomCode);
     }
     const factCheck = await factCheckQuestions(parsed.questions);
@@ -103,6 +107,10 @@ app.post('/api/decks/import-file', async (req, res) => {
     if (!base64) throw new Error('No file data provided.');
     const parsed = parseWorkbookBuffer(Buffer.from(base64, 'base64'));
     if (roomCode && engine.loadDeck(roomCode, parsed.questions, parsed.settings)) {
+      if (parsed.themeOverride) {
+        const base = engine.themeStore.getTheme(parsed.settings.themeId ?? 'christmas');
+        engine.saveAndApplyTheme(roomCode, { ...base, ...parsed.themeOverride, id: parsed.settings.themeId ?? base.id });
+      }
       broadcastRoom(roomCode);
     }
     const factCheck = await factCheckQuestions(parsed.questions);
@@ -125,6 +133,20 @@ app.post('/api/decks/factcheck', async (req, res) => {
 
 app.get('/api/themes', (_req, res) => {
   res.json(engine.themeStore.listThemes());
+});
+
+app.get('/api/themes/export', (_req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', 'attachment; filename="family-trivia-themes.json"');
+  res.send(JSON.stringify(engine.themeStore.listThemes(), null, 2));
+});
+
+app.post('/api/themes/import', (req, res) => {
+  const roomCode = String(req.body?.roomCode ?? '').toUpperCase();
+  const themes = Array.isArray(req.body?.themes) ? req.body.themes : [];
+  const count = engine.themeStore.importThemes(themes);
+  if (roomCode) broadcastRoom(roomCode);
+  res.json({ ok: true, count });
 });
 
 const CURATED_MEDIA: Array<{ title: string; url: string; tags: string; kind: 'photo' | 'gif' }> = [

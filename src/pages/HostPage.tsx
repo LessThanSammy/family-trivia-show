@@ -481,6 +481,7 @@ export const HostPage: React.FC = () => {
         <ThemeStudio
           open={studioOpen}
           onClose={() => setStudioOpen(false)}
+          roomCode={state.roomCode}
           activeTheme={state.theme}
           savedThemes={state.savedThemes}
           allQuestions={state.allQuestions}

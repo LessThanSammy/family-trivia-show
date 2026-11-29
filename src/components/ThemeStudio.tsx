@@ -43,6 +43,7 @@ type PickerTarget =
 interface Props {
   open: boolean;
   onClose: () => void;
+  roomCode: string;
   activeTheme: ThemeConfig;
   savedThemes: ThemeConfig[];
   allQuestions: Array<{ id: string; round: number; question: string; questionBackground?: string }>;
@@ -56,6 +57,7 @@ interface Props {
 export const ThemeStudio: React.FC<Props> = ({
   open,
   onClose,
+  roomCode,
   activeTheme,
   savedThemes,
   allQuestions,
@@ -290,9 +292,34 @@ export const ThemeStudio: React.FC<Props> = ({
             <div style={{ background: '#f7f1e7', padding: 14, borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <strong style={{ fontSize: '0.9rem' }}>Theme Library</strong>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={handleCreateBlank}>
-                  <Plus size={14} /> New Custom Theme
-                </button>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <a href="/api/themes/export" className="btn btn-light btn-sm">
+                    Export JSON
+                  </a>
+                  <label className="btn btn-light btn-sm" style={{ cursor: 'pointer' }}>
+                    Import JSON
+                    <input
+                      type="file"
+                      accept=".json"
+                      hidden
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const themes = JSON.parse(await file.text());
+                          await fetch('/api/themes/import', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ roomCode, themes }),
+                          });
+                        } catch {}
+                      }}
+                    />
+                  </label>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleCreateBlank}>
+                    <Plus size={14} /> New Custom Theme
+                  </button>
+                </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {presets.map((t) => (

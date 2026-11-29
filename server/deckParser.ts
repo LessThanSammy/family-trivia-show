@@ -5,7 +5,20 @@ import { SAMPLE_CHRISTMAS_DECK } from './sampleDeck.js';
 export interface ParsedDeck {
   questions: Question[];
   settings: Partial<RoomSettings>;
-  showTitle?: string;
+  themeOverride?: Partial<{
+    name: string;
+    showTitle: string;
+    subtitle: string;
+    logoEmoji: string;
+    logoImageUrl: string;
+    backgroundImageUrl: string;
+    bgPrimary: string;
+    accent: string;
+    accentSecondary: string;
+    fontDisplay: string;
+    backgroundStyle: 'snow' | 'leaves' | 'confetti' | 'warm-studio';
+    teamColors: string[];
+  }>;
 }
 
 function toBool(v: unknown): boolean {
@@ -30,9 +43,9 @@ export function extractGoogleSheetId(input: string): string | null {
 export function parseWorkbookBuffer(buffer: Buffer): ParsedDeck {
   const wb = XLSX.read(buffer, { type: 'buffer' });
   const settings: Partial<RoomSettings> = {};
-  let showTitle: string | undefined;
+  const themeOverride: NonNullable<ParsedDeck['themeOverride']> = {};
 
-  // Optional Settings tab
+  // Optional Settings tab (carries game rules + durable Theme config!)
   const settingsSheetName = wb.SheetNames.find((n) => n.toLowerCase() === 'settings');
   if (settingsSheetName) {
     const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[settingsSheetName]);
@@ -41,8 +54,12 @@ export function parseWorkbookBuffer(buffer: Buffer): ParsedDeck {
         .trim()
         .toLowerCase();
       const val = row.value ?? Object.values(row)[1];
-      if (!key) continue;
-      if (key === 'theme_name' || key === 'theme_id') settings.themeId = String(val).trim().toLowerCase();
+      const strVal = String(val ?? '').trim();
+      if (!key || !strVal) continue;
+      if (key === 'theme_name' || key === 'theme_id') {
+        settings.themeId = strVal.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+        themeOverride.name = strVal;
+      }
       if (key === 'scoreboard_every_n_rounds') {
         const n = Number(val);
         if (Number.isFinite(n) && n > 0) settings.scoreboardEveryNRounds = Math.round(n);
@@ -50,7 +67,22 @@ export function parseWorkbookBuffer(buffer: Buffer): ParsedDeck {
       if (key === 'auto_reveal_when_all_answered') settings.autoRevealWhenAllIn = toBool(val);
       if (key === 'enable_speed_bonus') settings.enableSpeedBonus = toBool(val);
       if (key === 'enable_streaks') settings.enableStreaks = toBool(val);
-      if (key === 'show_title') showTitle = String(val ?? '').trim();
+      if (key === 'show_title') themeOverride.showTitle = strVal;
+      if (key === 'subtitle') themeOverride.subtitle = strVal;
+      if (key === 'logo_emoji') themeOverride.logoEmoji = strVal;
+      if (key === 'logo_image_url') themeOverride.logoImageUrl = strVal;
+      if (key === 'overall_background') themeOverride.backgroundImageUrl = strVal;
+      if (key === 'bg_primary') themeOverride.bgPrimary = strVal;
+      if (key === 'accent') themeOverride.accent = strVal;
+      if (key === 'accent_secondary') themeOverride.accentSecondary = strVal;
+      if (key === 'font_display') themeOverride.fontDisplay = strVal;
+      if (key === 'background_style' && ['snow', 'leaves', 'confetti', 'warm-studio'].includes(strVal)) {
+        themeOverride.backgroundStyle = strVal as 'snow' | 'leaves' | 'confetti' | 'warm-studio';
+      }
+      if (key === 'team_colors') {
+        const cols = strVal.split(',').map((c) => c.trim()).filter(Boolean);
+        if (cols.length >= 2) themeOverride.teamColors = cols;
+      }
     }
   }
 
@@ -110,7 +142,11 @@ export function parseWorkbookBuffer(buffer: Buffer): ParsedDeck {
     throw new Error('No valid questions found. Make sure columns include "question" and "correct_answer".');
   }
 
-  return { questions, settings, showTitle };
+  return {
+    questions,
+    settings,
+    themeOverride: Object.keys(themeOverride).length > 0 ? themeOverride : undefined,
+  };
 }
 
 export async function fetchGoogleSheetDeck(sheetUrl: string): Promise<ParsedDeck> {
@@ -134,7 +170,16 @@ export function buildStarterTemplateBuffer(): Buffer {
 
   const settingsData = [
     { key: 'show_title', value: "Stella's Christmas Trivia" },
+    { key: 'subtitle', value: 'Cozy Holiday Family Showdown' },
     { key: 'theme_name', value: 'christmas' },
+    { key: 'logo_emoji', value: '🎄' },
+    { key: 'logo_image_url', value: '' },
+    { key: 'overall_background', value: '' },
+    { key: 'bg_primary', value: '#132a1e' },
+    { key: 'accent', value: '#c8342b' },
+    { key: 'accent_secondary', value: '#d99b26' },
+    { key: 'background_style', value: 'snow' },
+    { key: 'team_colors', value: '#15803d,#c8342b,#f3f4f6,#94a3b8,#d99b26' },
     { key: 'scoreboard_every_n_rounds', value: 3 },
     { key: 'auto_reveal_when_all_answered', value: 'TRUE' },
     { key: 'enable_speed_bonus', value: 'TRUE' },

@@ -87,4 +87,15 @@ export class ThemeStore {
     this.persist();
     return STARTER_THEMES[id];
   }
+
+  importThemes(themes: ThemeConfig[]): number {
+    let count = 0;
+    for (const t of themes) {
+      if (t && t.id && t.name) {
+        this.saveTheme(t);
+        count++;
+      }
+    }
+    return count;
+  }
 }
