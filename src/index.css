@@ -779,6 +779,40 @@ textarea {
   height: 100%;
 }
 
+.tv-vignette-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 10, 18, 0.44) 0%,
+    rgba(6, 10, 18, 0.04) 24%,
+    rgba(6, 10, 18, 0.08) 52%,
+    rgba(6, 10, 18, 0.56) 84%,
+    rgba(6, 10, 18, 0.78) 100%
+  );
+  opacity: 1;
+  transition: opacity 0.65s ease;
+}
+
+.tv-vignette-layer.clean {
+  opacity: 0;
+}
+
+.tv-intro-fade {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tv-intro-fade.intro-hidden {
+  opacity: 0;
+  transform: translateY(18px);
+  pointer-events: none;
+  transition: none;
+}
+
 .tv-broadcast-shell {
   height: 100vh;
   max-height: 100vh;

@@ -5,6 +5,7 @@ interface Props {
   theme: ThemeConfig;
   backgroundOverride?: string;
   mode?: 'default' | 'tv';
+  cleanBackdrop?: boolean;
   children: React.ReactNode;
 }
 
@@ -21,7 +22,7 @@ function formatBg(val?: string, mode: 'default' | 'tv' = 'default'): string | un
   if (!val) return undefined;
   if (val.startsWith('http') || val.startsWith('data:image')) {
     if (mode === 'tv') {
-      return `linear-gradient(180deg, rgba(6, 10, 18, 0.44) 0%, rgba(6, 10, 18, 0.04) 24%, rgba(6, 10, 18, 0.08) 52%, rgba(6, 10, 18, 0.56) 84%, rgba(6, 10, 18, 0.78) 100%), url("${val}") center/cover no-repeat`;
+      return `url("${val}") center/cover no-repeat`;
     }
     return `linear-gradient(rgba(10, 18, 15, 0.56), rgba(10, 18, 15, 0.64)), url("${val}") center/cover no-repeat`;
   }
@@ -32,6 +33,7 @@ export const ThemeStage: React.FC<Props> = ({
   theme,
   backgroundOverride,
   mode = 'default',
+  cleanBackdrop = false,
   children,
 }) => {
   const resolvedBg =
@@ -53,7 +55,11 @@ export const ThemeStage: React.FC<Props> = ({
 
   return (
     <div className={`app-stage ${mode === 'tv' ? 'app-stage-tv' : ''}`} style={customStyle}>
-      {mode !== 'tv' && <div className="stage-backdrop" />}
+      {mode === 'tv' ? (
+        <div className={`tv-vignette-layer ${cleanBackdrop ? 'clean' : ''}`} aria-hidden="true" />
+      ) : (
+        <div className="stage-backdrop" />
+      )}
       {theme.backgroundStyle === 'snow' && (
         <div className="snow-layer" aria-hidden="true">
           {PARTICLES.map((p, idx) => (

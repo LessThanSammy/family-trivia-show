@@ -20,12 +20,44 @@ export const TvPage: React.FC = () => {
   const [audioUnlocked, setAudioUnlocked] = useState(() => isAudioUnlocked());
   const [confettiKey, setConfettiKey] = useState(0);
   const [lanIp, setLanIp] = useState<string | null>(null);
+  const [introShowcase, setIntroShowcase] = useState(false);
+  const lastIntroKeyRef = useRef<string>('');
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
   useEffect(() => {
     return onAudioUnlocked(() => setAudioUnlocked(true));
   }, []);
+
+  useEffect(() => {
+    if (!state || state.phase !== 'question' || state.reviewingPrior || !state.currentQuestion) {
+      setIntroShowcase(false);
+      return;
+    }
+    const hasBgImage = Boolean(
+      state.currentQuestion.questionBackground || state.theme.backgroundImageUrl
+    );
+    if (!hasBgImage) {
+      setIntroShowcase(false);
+      return;
+    }
+    const introKey = `${state.roomCode}:${state.currentQuestion.id}`;
+    if (lastIntroKeyRef.current === introKey) return;
+    lastIntroKeyRef.current = introKey;
+
+    setIntroShowcase(true);
+    const t = window.setTimeout(() => {
+      setIntroShowcase(false);
+    }, 2000);
+    return () => window.clearTimeout(t);
+  }, [
+    state?.phase,
+    state?.reviewingPrior,
+    state?.roomCode,
+    state?.currentQuestion?.id,
+    state?.currentQuestion?.questionBackground,
+    state?.theme.backgroundImageUrl,
+  ]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -134,7 +166,12 @@ export const TvPage: React.FC = () => {
   const podAvatarSize = state.teams.length > 5 ? 40 : 48;
 
   return (
-    <ThemeStage theme={theme} backgroundOverride={bgOverride} mode="tv">
+    <ThemeStage
+      theme={theme}
+      backgroundOverride={bgOverride}
+      mode="tv"
+      cleanBackdrop={introShowcase}
+    >
       <ConfettiBurst burstKey={confettiKey} />
       <div className="tv-broadcast-shell">
         {/* ROW 1: TOP BROADCAST BUG */}
@@ -207,7 +244,11 @@ export const TvPage: React.FC = () => {
         </header>
 
         {/* ROW 2: HERO STAGE */}
-        <main className={`tv-bc-stage ${isQuestionFlow ? '' : 'centered'}`}>
+        <main
+          className={`tv-bc-stage ${isQuestionFlow ? '' : 'centered'} tv-intro-fade ${
+            introShowcase ? 'intro-hidden' : ''
+          }`}
+        >
           {/* LOBBY */}
           {state.phase === 'lobby' && (
             <section className="tv-bc-lobby">
@@ -563,7 +604,9 @@ export const TvPage: React.FC = () => {
 
         {/* ROW 3: UNIFIED BROADCAST CONTESTANT PODIUM DOCK */}
         {isQuestionFlow && state.teams.length > 0 ? (
-          <footer className="tv-podium-dock">
+          <footer
+            className={`tv-podium-dock tv-intro-fade ${introShowcase ? 'intro-hidden' : ''}`}
+          >
             {state.teams.map((t) => {
               const sub = state.submissions.find((s) => s.teamId === t.id);
               const exObj =
