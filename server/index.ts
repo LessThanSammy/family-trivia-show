@@ -323,6 +323,7 @@ app.get('/api/decks', (req, res) => {
     selectedDeckName:
       (roomCode ? activeDeckNameByRoom[roomCode] : '') || room?.activeDeckName || '',
     webhookConfigured: Boolean((process.env.SHEET_WEBHOOK_URL ?? '').trim()),
+    masterSheetUrl: (process.env.MASTER_SHEET_URL ?? '').trim(),
   });
 });
 

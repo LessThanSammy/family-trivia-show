@@ -49,6 +49,9 @@ export const DeckImporter: React.FC<Props> = ({ open, onClose, roomCode, onApply
         if (Array.isArray(d.deckNames)) setDeckNames(d.deckNames);
         if (d.selectedDeckName) setSelectedDeckName(d.selectedDeckName);
         setWebhookConfigured(Boolean(d.webhookConfigured));
+        if (d.masterSheetUrl) {
+          setSheetUrl((prev) => prev || d.masterSheetUrl);
+        }
       })
       .catch(() => {});
   }, [open, roomCode]);
