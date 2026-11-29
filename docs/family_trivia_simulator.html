@@ -912,6 +912,14 @@
                 <button class="btn btn-light btn-sm" onclick="askOverride('${t.id}',100)">+100</button>
                 <button class="btn btn-light btn-sm" onclick="askOverride('${t.id}',-100)">-100</button>
               </div>`).join('')}
+            ${state.pendingOverride ? `
+              <div class="confirm-bar">
+                <span><strong>Are you sure?</strong> Adjust <strong>${state.pendingOverride.name}</strong> by <strong>${state.pendingOverride.delta > 0 ? '+' + state.pendingOverride.delta : state.pendingOverride.delta} pts</strong>?</span>
+                <div style="display:flex;gap:6px">
+                  <button class="btn btn-primary btn-sm" onclick="confirmOverride()">Yes, I’m Sure</button>
+                  <button class="btn btn-light btn-sm" onclick="state.pendingOverride=null;render()">Cancel</button>
+                </div>
+              </div>` : ''}
             <button class="btn btn-primary" onclick="publishPodium()">🏆 Publish Final Podium to TV &amp; Phones!</button>
           </div>`;
       } else if (state.phase === 'finished') {

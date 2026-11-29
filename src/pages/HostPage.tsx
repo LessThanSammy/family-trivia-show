@@ -523,6 +523,30 @@ export const HostPage: React.FC = () => {
               ))}
             </div>
 
+            {pendingConfirm && (
+              <div className="confirm-bar">
+                <div>
+                  <strong>Are you sure?</strong> Adjust <strong>{pendingConfirm.teamName}</strong> by{' '}
+                  <strong>
+                    {pendingConfirm.delta > 0 ? `+${pendingConfirm.delta}` : pendingConfirm.delta} pts
+                  </strong>
+                  ?
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={confirmOverride}>
+                    Yes, I’m Sure
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    onClick={() => setPendingConfirm(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
             <button
               type="button"
               id="btn-publish-podium"
