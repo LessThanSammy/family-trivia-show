@@ -27,17 +27,21 @@ export const TvPage: React.FC = () => {
     return onAudioUnlocked(() => setAudioUnlocked(true));
   }, []);
 
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname.endsWith('.linux.test'));
+
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      fetch('/api/network-info')
-        .then((r) => r.json())
-        .then((d: { lanIp?: string | null }) => {
-          if (d.lanIp) setLanIp(d.lanIp);
-        })
-        .catch(() => {});
-    }
-  }, []);
+    if (!isLocalHost) return;
+    fetch('/api/network-info')
+      .then((r) => r.json())
+      .then((d: { lanIp?: string | null }) => {
+        setLanIp(d.lanIp ?? null);
+      })
+      .catch(() => {});
+  }, [isLocalHost]);
 
   useEffect(() => {
     const socket = createGameSocket();
@@ -54,6 +58,9 @@ export const TvPage: React.FC = () => {
     );
 
     socket.on('room_state', (next: PublicRoomState) => setState(next));
+    socket.on('network_info_updated', (info: { lanIp?: string | null }) => {
+      setLanIp(info?.lanIp ?? null);
+    });
     socket.on('answer_submitted', () => {
       if (!mutedRef.current) tvSounds.lockIn();
     });
@@ -87,7 +94,7 @@ export const TvPage: React.FC = () => {
   const originForQr =
     typeof window === 'undefined'
       ? ''
-      : lanIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      : lanIp && isLocalHost
       ? `${window.location.protocol}//${lanIp}${window.location.port ? ':' + window.location.port : ''}`
       : window.location.origin;
   const joinUrl = originForQr ? `${originForQr}/play/${roomCode.toUpperCase()}` : '';

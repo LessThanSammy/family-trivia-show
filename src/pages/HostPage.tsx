@@ -67,6 +67,46 @@ export const HostPage: React.FC = () => {
   const [pendingRemoveTeam, setPendingRemoveTeam] = useState<{ id: string; name: string } | null>(
     null
   );
+  const [networkInfo, setNetworkInfo] = useState<{
+    lanIp: string | null;
+    isCrostini: boolean;
+    lanIpOverride: string | null;
+    port: number;
+  } | null>(null);
+  const [lanIpDraft, setLanIpDraft] = useState('');
+  const [lanIpStatus, setLanIpStatus] = useState('');
+
+  useEffect(() => {
+    fetch('/api/network-info')
+      .then((r) => r.json())
+      .then((d) => {
+        setNetworkInfo(d);
+        setLanIpDraft(d.lanIpOverride ?? d.lanIp ?? '');
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSaveLanIp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLanIpStatus('');
+    try {
+      const resp = await fetch('/api/network-info', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lanIp: lanIpDraft.trim() }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        setLanIpStatus(data.error ?? 'Could not save IP.');
+        return;
+      }
+      setNetworkInfo(data);
+      setLanIpDraft(data.lanIpOverride ?? data.lanIp ?? '');
+      setLanIpStatus(data.lanIp ? `✅ TV QR updated to ${data.lanIp}:${data.port}` : 'Cleared.');
+    } catch {
+      setLanIpStatus('Could not reach server.');
+    }
+  };
 
   const handleUnlockHost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -536,6 +576,44 @@ export const HostPage: React.FC = () => {
                 <Play size={18} /> Start Show ({state.totalQuestions} Qs)
               </button>
             </div>
+
+            {networkInfo && (networkInfo.isCrostini || networkInfo.lanIpOverride) && (
+              <form
+                onSubmit={handleSaveLanIp}
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: networkInfo.lanIp ? '#eef7f1' : '#fff7ed',
+                  border: `1px solid ${networkInfo.lanIp ? '#bbf7d0' : '#fed7aa'}`,
+                  fontSize: '0.84rem',
+                }}
+              >
+                <span style={{ fontWeight: 700, color: '#1c2420' }}>
+                  📶 Chromebook Wi-Fi IP (for Phone QR):
+                </span>
+                <input
+                  type="text"
+                  className="input"
+                  value={lanIpDraft}
+                  onChange={(e) => setLanIpDraft(e.target.value)}
+                  placeholder="e.g. 192.168.1.42"
+                  style={{ width: 160, padding: '6px 10px', fontSize: '0.86rem' }}
+                />
+                <button type="submit" className="btn btn-sm btn-secondary">
+                  Save IP
+                </button>
+                <span style={{ color: '#475569', fontSize: '0.8rem' }}>
+                  {lanIpStatus ||
+                    (networkInfo.lanIp
+                      ? `Phones scan ${networkInfo.lanIp}:${networkInfo.port} (forward port ${networkInfo.port} in ChromeOS Linux settings)`
+                      : `Find IP in ChromeOS Wi-Fi settings & forward port ${networkInfo.port} in Linux settings`)}
+                </span>
+              </form>
+            )}
           </section>
         )}
 

@@ -62,6 +62,14 @@ pnpm dev
 - **Standalone Zero-Server Safari Simulator**: `open -a Safari docs/family_trivia_simulator.html`
 - **Production Build**: `pnpm build && pnpm start`
 
+### 💻 Chromebook (Personal Chromebook via ChromeOS Linux)
+Run locally with a **1-click shelf icon** (`Stella's Trivia Show`) and single-port mode (`3001`) — see the full step-by-step guide in [`CHROMEBOOK.md`](./CHROMEBOOK.md):
+```bash
+./chromebook/setup-chromebook.sh    # One-time setup (installs Node/pnpm, builds app, adds Launcher icon)
+./chromebook/start-trivia-show.sh   # Launch Host on http://localhost:3001/host
+./chromebook/update-trivia-show.sh  # Pull latest GitHub updates & rebuild
+```
+
 ---
 
 ## 🔄 Two-Way Google Sheet Sync & `.env` Setup (2 Minutes)

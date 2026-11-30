@@ -254,19 +254,73 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, app: 'family-trivia-show' });
 });
 
-app.get('/api/network-info', (_req, res) => {
+const NETWORK_CONFIG_PATH = path.resolve(__dirname, '../data/network.json');
+
+function loadLanIpOverride(): string | null {
+  try {
+    if (!fs.existsSync(NETWORK_CONFIG_PATH)) return null;
+    const raw = JSON.parse(fs.readFileSync(NETWORK_CONFIG_PATH, 'utf8')) as { lanIpOverride?: string };
+    const val = String(raw?.lanIpOverride ?? '').trim();
+    return val || null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLanIpOverride(lanIp: string | null): void {
+  const dir = path.dirname(NETWORK_CONFIG_PATH);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    NETWORK_CONFIG_PATH,
+    JSON.stringify({ lanIpOverride: lanIp ?? '' }, null, 2),
+    'utf8'
+  );
+}
+
+function getNetworkInfo() {
   const nets = os.networkInterfaces();
-  let lanIp: string | null = null;
+  const ipv4Addrs: string[] = [];
   for (const addrs of Object.values(nets)) {
     for (const addr of addrs ?? []) {
       if (addr.family === 'IPv4' && !addr.internal) {
-        lanIp = addr.address;
-        break;
+        ipv4Addrs.push(addr.address);
       }
     }
-    if (lanIp) break;
   }
-  res.json({ lanIp });
+  const nonCrostini = ipv4Addrs.find((ip) => !ip.startsWith('100.115.92.')) ?? null;
+  const detectedIp = nonCrostini ?? ipv4Addrs[0] ?? null;
+  const isCrostini =
+    fs.existsSync('/dev/.cros_milestone') ||
+    (ipv4Addrs.length > 0 && ipv4Addrs.every((ip) => ip.startsWith('100.115.92.')));
+
+  const savedOverride = loadLanIpOverride();
+  const envOverride = (process.env.LAN_IP ?? '').trim() || null;
+  const lanIpOverride = savedOverride ?? envOverride;
+  const lanIp = lanIpOverride ?? (isCrostini ? null : detectedIp);
+
+  return {
+    lanIp,
+    detectedIp,
+    isCrostini,
+    lanIpOverride,
+    port: Number(process.env.PORT ?? 3001),
+  };
+}
+
+app.get('/api/network-info', (_req, res) => {
+  res.json(getNetworkInfo());
+});
+
+app.post('/api/network-info', (req, res) => {
+  const raw = String(req.body?.lanIp ?? '').trim();
+  if (raw && !/^[a-zA-Z0-9.-]+$/.test(raw)) {
+    res.status(400).json({ ok: false, error: 'Please enter a valid IP address (for example: 192.168.1.42).' });
+    return;
+  }
+  saveLanIpOverride(raw || null);
+  const info = getNetworkInfo();
+  io.emit('network_info_updated', info);
+  res.json({ ok: true, ...info });
 });
 
 app.post('/api/host/auth', (req, res) => {
@@ -1103,7 +1157,11 @@ io.on('connection', (socket) => {
 if (process.env.NODE_ENV === 'production') {
   const distDir = path.resolve(__dirname, '../dist');
   app.use(express.static(distDir));
-  app.get('*', (_req, res) => {
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api/') || req.path.startsWith('/socket.io')) {
+      next();
+      return;
+    }
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }
