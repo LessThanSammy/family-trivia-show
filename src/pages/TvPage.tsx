@@ -20,44 +20,12 @@ export const TvPage: React.FC = () => {
   const [audioUnlocked, setAudioUnlocked] = useState(() => isAudioUnlocked());
   const [confettiKey, setConfettiKey] = useState(0);
   const [lanIp, setLanIp] = useState<string | null>(null);
-  const [introShowcase, setIntroShowcase] = useState(false);
-  const lastIntroKeyRef = useRef<string>('');
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
   useEffect(() => {
     return onAudioUnlocked(() => setAudioUnlocked(true));
   }, []);
-
-  useEffect(() => {
-    if (!state || state.phase !== 'question' || state.reviewingPrior || !state.currentQuestion) {
-      setIntroShowcase(false);
-      return;
-    }
-    const hasBgImage = Boolean(
-      state.currentQuestion.questionBackground || state.theme.backgroundImageUrl
-    );
-    if (!hasBgImage) {
-      setIntroShowcase(false);
-      return;
-    }
-    const introKey = `${state.roomCode}:${state.currentQuestion.id}`;
-    if (lastIntroKeyRef.current === introKey) return;
-    lastIntroKeyRef.current = introKey;
-
-    setIntroShowcase(true);
-    const t = window.setTimeout(() => {
-      setIntroShowcase(false);
-    }, 2000);
-    return () => window.clearTimeout(t);
-  }, [
-    state?.phase,
-    state?.reviewingPrior,
-    state?.roomCode,
-    state?.currentQuestion?.id,
-    state?.currentQuestion?.questionBackground,
-    state?.theme.backgroundImageUrl,
-  ]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -155,15 +123,23 @@ export const TvPage: React.FC = () => {
   const timerSec = Math.ceil(state.timerRemainingMs / 1000);
   const isUrgent = state.phase === 'question' && !state.timerPaused && timerSec <= 5;
   const bgOverride =
-    state.phase === 'question' || state.phase === 'all_in' || state.phase === 'reveal'
+    state.phase === 'intro' ||
+    state.phase === 'question' ||
+    state.phase === 'all_in' ||
+    state.phase === 'reveal'
       ? q?.questionBackground
       : undefined;
 
+  const introShowcase = state.phase === 'intro';
   const isQuestionFlow =
-    state.phase === 'question' || state.phase === 'all_in' || state.phase === 'reveal';
+    state.phase === 'intro' ||
+    state.phase === 'question' ||
+    state.phase === 'all_in' ||
+    state.phase === 'reveal';
   const allWagersIn =
     state.teams.length > 0 && state.wagersLocked.length >= state.teams.length;
   const podAvatarSize = state.teams.length > 5 ? 40 : 48;
+  const tvTextScale = state.settings.tvTextScale ?? 1;
 
   return (
     <ThemeStage
@@ -173,7 +149,10 @@ export const TvPage: React.FC = () => {
       cleanBackdrop={introShowcase}
     >
       <ConfettiBurst burstKey={confettiKey} />
-      <div className="tv-broadcast-shell">
+      <div
+        className="tv-broadcast-shell"
+        style={{ ['--tv-text-scale' as string]: String(tvTextScale) }}
+      >
         {/* ROW 1: TOP BROADCAST BUG */}
         <header className="tv-bc-topbar">
           <div className="tv-brand-bug">
@@ -256,7 +235,7 @@ export const TvPage: React.FC = () => {
                 <div
                   style={{
                     fontWeight: 800,
-                    fontSize: 'clamp(0.95rem, 1.2vw, 1.25rem)',
+                    fontSize: 'clamp(1rem, 1.3vw, 1.35rem)',
                     letterSpacing: '0.06em',
                     textTransform: 'uppercase',
                     color: '#fde047',
@@ -268,13 +247,23 @@ export const TvPage: React.FC = () => {
                 <div
                   style={{
                     background: '#fff',
-                    padding: 12,
-                    borderRadius: 16,
+                    padding: 16,
+                    borderRadius: 20,
                     display: 'inline-block',
-                    boxShadow: '0 10px 26px rgba(0,0,0,0.35)',
+                    boxShadow: '0 12px 32px rgba(0,0,0,0.42)',
                   }}
                 >
-                  <QRCodeSVG value={joinUrl} size={172} />
+                  <QRCodeSVG
+                    value={joinUrl}
+                    size={280}
+                    style={{
+                      width: 'min(36vh, 23vw)',
+                      height: 'min(36vh, 23vw)',
+                      minWidth: 210,
+                      minHeight: 210,
+                      display: 'block',
+                    }}
+                  />
                 </div>
                 <div
                   className="font-display"
@@ -494,34 +483,38 @@ export const TvPage: React.FC = () => {
 
                 <h2 className="tv-q-text">{q.question}</h2>
 
-                {q.options && q.options.length > 0 && (
+                {q.options && q.options.length > 0 && state.phase !== 'reveal' && (
                   <div className="tv-options-grid">
-                    {q.options.map((opt, idx) => {
-                      const isCorrect =
-                        state.phase === 'reveal' &&
-                        q.correctAnswer?.toLowerCase() === opt.toLowerCase();
-                      const isDimmed = state.phase === 'reveal' && !isCorrect;
-                      return (
-                        <div
-                          key={opt}
-                          className={`tv-opt-lozenge opt-${idx % 4} ${isCorrect ? 'correct' : ''} ${isDimmed ? 'dimmed' : ''}`}
-                        >
-                          <span className="tv-opt-letter">{LETTERS[idx]}</span>
-                          <span>{opt}</span>
-                          {isCorrect && <span className="tv-opt-check">✓ CORRECT</span>}
-                        </div>
-                      );
-                    })}
+                    {q.options.map((opt, idx) => (
+                      <div key={opt} className={`tv-opt-lozenge opt-${idx % 4}`}>
+                        <span className="tv-opt-letter">{LETTERS[idx]}</span>
+                        <span>{opt}</span>
+                      </div>
+                    ))}
                   </div>
                 )}
+
+                {state.phase === 'reveal' && q.options && q.options.length > 0 && (() => {
+                  const winIdx = q.options.findIndex(
+                    (opt) => q.correctAnswer?.toLowerCase() === opt.toLowerCase()
+                  );
+                  const winText = winIdx >= 0 ? q.options[winIdx] : q.correctAnswer;
+                  return (
+                    <div className="tv-reveal-winner">
+                      {winIdx >= 0 && <span className="tv-opt-letter">{LETTERS[winIdx]}</span>}
+                      <span>{winText}</span>
+                      <span className="tv-opt-check">✓ CORRECT ANSWER</span>
+                    </div>
+                  );
+                })()}
 
                 {state.phase === 'reveal' && (!q.options || q.options.length === 0) && (
                   <div className="tv-short-answer-reveal">✓ Answer: {q.correctAnswer}</div>
                 )}
 
                 {state.phase === 'reveal' && q.answerExplanation && (
-                  <div className="tv-fact-ribbon">
-                    <strong>Did You Know?</strong>
+                  <div className="tv-fact-spotlight">
+                    <strong>💡 Did You Know?</strong>
                     <span>{q.answerExplanation}</span>
                   </div>
                 )}

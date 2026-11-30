@@ -925,6 +925,50 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on(
+    'rejoin_team',
+    (
+      payload: { roomCode: string; teamId: string },
+      cb?: (res: { ok: boolean; team?: unknown; error?: string; roomState?: unknown }) => void
+    ) => {
+      const code = payload.roomCode.toUpperCase();
+      const result = engine.rejoinTeam(code, socket.id, payload.teamId);
+      if (result.error || !result.team) {
+        cb?.({ ok: false, error: result.error ?? 'Could not rejoin team' });
+        return;
+      }
+      socket.join(`room:${code}`);
+      const room = engine.getRoom(code);
+      cb?.({
+        ok: true,
+        team: result.team,
+        roomState: room ? engine.getPublicState(room) : undefined,
+      });
+      broadcastRoom(code);
+    }
+  );
+
+  socket.on('remove_team', (payload: { roomCode: string; teamId: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.removeTeam(code, payload.teamId)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on('reset_game', (payload: { roomCode: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.resetGame(code)) {
+      broadcastRoom(code);
+    }
+  });
+
+  socket.on('end_game', (payload: { roomCode: string }) => {
+    const code = payload.roomCode.toUpperCase();
+    if (engine.endGame(code)) {
+      broadcastRoom(code);
+    }
+  });
+
   socket.on('adjust_score', (payload: { roomCode: string; teamId: string; delta: number }) => {
     const code = payload.roomCode.toUpperCase();
     if (engine.adjustScore(code, payload.teamId, payload.delta)) {

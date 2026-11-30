@@ -1085,8 +1085,8 @@ textarea {
 .tv-q-text {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.35rem, 2.45vw, 2.6rem);
-  line-height: 1.18;
+  font-size: calc(clamp(1.35rem, 2.45vw, 2.6rem) * var(--tv-text-scale, 1));
+  line-height: 1.16;
   color: #ffffff;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.78);
 }
@@ -1110,7 +1110,7 @@ textarea {
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-left: 6px solid var(--opt-accent, #3b82f6);
   color: #ffffff;
-  font-size: clamp(1rem, 1.4vw, 1.55rem);
+  font-size: calc(clamp(1rem, 1.4vw, 1.55rem) * var(--tv-text-scale, 1));
   font-weight: 700;
   line-height: 1.2;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
@@ -1168,40 +1168,66 @@ textarea {
   white-space: nowrap;
 }
 
-/* Short-answer reveal pill */
-.tv-short-answer-reveal {
-  padding: 1.4vh 1.6vw;
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.88), rgba(5, 150, 105, 0.92));
-  border: 1px solid #6ee7b7;
+/* Reveal Spotlight: Winning Answer + Large "Did You Know?" Background Story */
+.tv-reveal-winner {
+  display: flex;
+  align-items: center;
+  gap: 1.1vw;
+  padding: 1.5vh 1.6vw;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(5, 150, 105, 0.94));
+  border: 2px solid #6ee7b7;
+  border-left: 8px solid #fde047;
   color: #ffffff;
   font-family: var(--font-display);
-  font-size: clamp(1.2rem, 1.8vw, 1.9rem);
-  box-shadow: 0 0 26px rgba(16, 185, 129, 0.5);
+  font-size: calc(clamp(1.25rem, 1.9vw, 2.15rem) * var(--tv-text-scale, 1));
+  line-height: 1.2;
+  box-shadow: 0 0 32px rgba(16, 185, 129, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
-/* Compact "Did You Know?" Broadcast Ribbon */
-.tv-fact-ribbon {
+.tv-reveal-winner .tv-opt-letter {
+  background: #fde047;
+  color: #064e3b;
+  border-color: #fef08a;
+  text-shadow: none;
+}
+
+/* Short-answer reveal pill */
+.tv-short-answer-reveal {
+  padding: 1.5vh 1.6vw;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(5, 150, 105, 0.94));
+  border: 2px solid #6ee7b7;
+  border-left: 8px solid #fde047;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: calc(clamp(1.25rem, 1.9vw, 2.15rem) * var(--tv-text-scale, 1));
+  box-shadow: 0 0 28px rgba(16, 185, 129, 0.52);
+}
+
+/* Large Spotlight "Did You Know?" Card on Reveal */
+.tv-fact-spotlight {
   display: flex;
-  align-items: baseline;
-  gap: 0.8vw;
-  padding: 1.1vh 1.3vw;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.52);
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  border-left: 5px solid #fde047;
-  font-size: clamp(0.88rem, 1.12vw, 1.2rem);
-  line-height: 1.35;
-  color: #fef3c7;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+  flex-direction: column;
+  gap: 0.6vh;
+  padding: 1.8vh 1.8vw;
+  border-radius: 16px;
+  background: rgba(10, 16, 30, 0.62);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  border-left: 7px solid #fde047;
+  font-size: calc(clamp(1.15rem, 1.72vw, 1.95rem) * var(--tv-text-scale, 1));
+  line-height: 1.38;
+  font-weight: 600;
+  color: #fef9c3;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+  animation: popIn 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
 
-.tv-fact-ribbon strong {
+.tv-fact-spotlight strong {
   color: #fde047;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: clamp(0.78rem, 0.95vw, 1rem);
-  flex-shrink: 0;
+  letter-spacing: 0.08em;
+  font-size: calc(clamp(0.85rem, 1.08vw, 1.15rem) * var(--tv-text-scale, 1));
 }
 
 /* Unified Broadcast Contestant Podium Dock */

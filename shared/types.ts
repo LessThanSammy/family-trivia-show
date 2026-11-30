@@ -148,6 +148,7 @@ export type SoundEffectId =
 export type GamePhase =
   | 'lobby'
   | 'wager'
+  | 'intro'
   | 'question'
   | 'all_in'
   | 'reveal'
@@ -164,6 +165,8 @@ export interface RoomSettings {
   chatEnabled: boolean;
   roomLocked?: boolean;
   customThemeColors?: string[];
+  tvTextScale?: number;
+  photoIntroSec?: number;
 }
 
 export interface PublicRoomState {

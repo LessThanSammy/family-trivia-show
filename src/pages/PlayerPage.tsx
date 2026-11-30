@@ -37,6 +37,9 @@ export const PlayerPage: React.FC = () => {
 
   const [roomState, setRoomState] = useState<PublicRoomState | null>(null);
   const [myTeam, setMyTeam] = useState<Team | null>(null);
+  const myTeamRef = useRef<Team | null>(null);
+  myTeamRef.current = myTeam;
+  const autoRejoinTriedRef = useRef<string>('');
   const [error, setError] = useState('');
   const [shortInput, setShortInput] = useState('');
   const [showPhoneBoard, setShowPhoneBoard] = useState(false);
@@ -48,6 +51,8 @@ export const PlayerPage: React.FC = () => {
   const soundMutedRef = useRef(soundMuted);
   soundMutedRef.current = soundMuted;
 
+  const rejoinStorageKey = (code: string) => `trivia_rejoin_${code.trim().toUpperCase()}`;
+
   useEffect(() => {
     return onAudioUnlocked(() => setAudioUnlocked(true));
   }, []);
@@ -56,7 +61,39 @@ export const PlayerPage: React.FC = () => {
     const socket = createGameSocket();
     socketRef.current = socket;
 
-    socket.on('room_state', (next: PublicRoomState) => setRoomState(next));
+    socket.on('room_state', (next: PublicRoomState) => {
+      setRoomState(next);
+      if (myTeamRef.current && !next.teams.some((t) => t.id === myTeamRef.current?.id)) {
+        try {
+          localStorage.removeItem(rejoinStorageKey(next.roomCode));
+        } catch {
+          // ignore storage errors
+        }
+        setMyTeam(null);
+      }
+    });
+    socket.on('game_ended', () => {
+      const code = codeInput.trim().toUpperCase();
+      try {
+        if (code) localStorage.removeItem(rejoinStorageKey(code));
+      } catch {
+        // ignore
+      }
+      setMyTeam(null);
+      setError('The Host ended the game. Rejoin when ready for a new show!');
+    });
+    socket.on('team_removed', (payload: { teamId?: string }) => {
+      if (payload?.teamId && myTeamRef.current?.id === payload.teamId) {
+        const code = codeInput.trim().toUpperCase();
+        try {
+          if (code) localStorage.removeItem(rejoinStorageKey(code));
+        } catch {
+          // ignore
+        }
+        setMyTeam(null);
+        setError('Your team was removed from the room by the Host.');
+      }
+    });
     socket.on('confetti_burst', () => setConfettiKey((k) => k + 1));
     socket.on('all_answers_in', () => {
       if (!soundMutedRef.current) tvSounds.allAnswersIn();
@@ -78,6 +115,35 @@ export const PlayerPage: React.FC = () => {
     };
   }, []);
 
+  const handleRejoin = (targetTeamId: string, overrideCode?: string) => {
+    if (!socketRef.current) return;
+    const code = (overrideCode ?? codeInput).trim().toUpperCase();
+    void unlockAudio();
+    setError('');
+    socketRef.current.emit(
+      'rejoin_team',
+      { roomCode: code, teamId: targetTeamId },
+      (res: { ok: boolean; team?: Team; error?: string; roomState?: PublicRoomState }) => {
+        if (!res.ok || !res.team) {
+          setError(res.error ?? 'Could not rejoin that team');
+          try {
+            localStorage.removeItem(rejoinStorageKey(code));
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        try {
+          localStorage.setItem(rejoinStorageKey(code), res.team.id);
+        } catch {
+          // ignore
+        }
+        setMyTeam(res.team);
+        if (res.roomState) setRoomState(res.roomState);
+      }
+    );
+  };
+
   useEffect(() => {
     const code = codeInput.trim().toUpperCase();
     if (code.length !== 4 || !socketRef.current || myTeam) return;
@@ -88,6 +154,20 @@ export const PlayerPage: React.FC = () => {
         if (res.ok && res.roomState) {
           setRoomState(res.roomState);
           setError('');
+          // Automatic silent rejoin if this browser previously joined a team in this room
+          try {
+            const savedTeamId = localStorage.getItem(rejoinStorageKey(code));
+            if (
+              savedTeamId &&
+              autoRejoinTriedRef.current !== `${code}:${savedTeamId}` &&
+              res.roomState.teams.some((t) => t.id === savedTeamId)
+            ) {
+              autoRejoinTriedRef.current = `${code}:${savedTeamId}`;
+              handleRejoin(savedTeamId, code);
+            }
+          } catch {
+            // ignore storage errors
+          }
         }
       }
     );
@@ -125,15 +205,21 @@ export const PlayerPage: React.FC = () => {
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!socketRef.current) return;
+    const code = codeInput.trim().toUpperCase();
     void unlockAudio();
     setError('');
     socketRef.current.emit(
       'join_team',
-      { roomCode: codeInput.trim().toUpperCase(), teamName, avatar },
+      { roomCode: code, teamName, avatar },
       (res: { ok: boolean; team?: Team; error?: string; roomState?: PublicRoomState }) => {
         if (!res.ok || !res.team) {
           setError(res.error ?? 'Could not join room');
           return;
+        }
+        try {
+          localStorage.setItem(rejoinStorageKey(code), res.team.id);
+        } catch {
+          // ignore
         }
         setMyTeam(res.team);
         if (res.roomState) setRoomState(res.roomState);
@@ -222,6 +308,58 @@ export const PlayerPage: React.FC = () => {
             {error && (
               <div style={{ background: '#fee2e2', color: '#991b1b', padding: '10px 12px', borderRadius: 10, fontWeight: 700, fontSize: '0.88rem' }}>
                 {error}
+              </div>
+            )}
+
+            {roomState && roomState.teams.filter((t) => !t.isBot).length > 0 && (
+              <div
+                style={{
+                  background: '#f7f1e7',
+                  border: '1px solid #e2d9cb',
+                  borderRadius: 12,
+                  padding: '10px 12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ fontWeight: 800, fontSize: '0.84rem', color: 'var(--text-primary)' }}>
+                  🔁 Accidentally closed the page? Rejoin your team:
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {roomState.teams
+                    .filter((t) => !t.isBot)
+                    .sort((a, b) => Number(a.connected) - Number(b.connected))
+                    .map((t) => (
+                      <div
+                        key={t.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          background: '#fff',
+                          borderRadius: 10,
+                          padding: '6px 10px',
+                          border: '1px solid #e7dfd2',
+                        }}
+                      >
+                        <AnimalAvatar avatar={t.avatar} size={30} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 800, fontSize: '0.88rem' }}>{t.name}</div>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                            {t.score.toLocaleString()} pts {!t.connected ? '• Disconnected' : ''}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleRejoin(t.id)}
+                        >
+                          Rejoin
+                        </button>
+                      </div>
+                    ))}
+                </div>
               </div>
             )}
 
@@ -379,6 +517,25 @@ export const PlayerPage: React.FC = () => {
             <h2 style={{ margin: '0 0 6px' }}>You’re In!</h2>
             <p style={{ margin: 0, color: 'var(--text-muted)' }}>
               Look up at the TV to see your mascot. Waiting for Stella to start the show!
+            </p>
+          </section>
+        )}
+
+        {/* Photo Intro Hold Screen (zero spoilers until TV photo intro finishes!) */}
+        {roomState?.phase === 'intro' && (
+          <section className="card" style={{ textAlign: 'center', padding: '28px 20px' }}>
+            <div style={{ fontSize: '2.6rem', marginBottom: 6 }}>👀</div>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+              {roomState.currentQuestion?.doublePoints && (
+                <span className="badge badge-gold">⚡ 2X DOUBLE POINTS</span>
+              )}
+              {roomState.currentQuestion?.finalWager && (
+                <span className="badge badge-gold">💰 FINAL WAGER</span>
+              )}
+            </div>
+            <h2 style={{ margin: '0 0 6px' }}>Look Up at the TV!</h2>
+            <p style={{ margin: 0, color: 'var(--text-muted)' }}>
+              Get ready — Round {roomState.currentQuestion?.round ?? ''} is about to start...
             </p>
           </section>
         )}

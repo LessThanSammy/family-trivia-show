@@ -63,6 +63,10 @@ export const HostPage: React.FC = () => {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [wagerDrafts, setWagerDrafts] = useState<Record<string, string>>({});
+  const [pendingGameAction, setPendingGameAction] = useState<'reset' | 'end' | null>(null);
+  const [pendingRemoveTeam, setPendingRemoveTeam] = useState<{ id: string; name: string } | null>(
+    null
+  );
 
   const handleUnlockHost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -304,6 +308,23 @@ export const HostPage: React.FC = () => {
             >
               <Bot size={16} /> Add Bot Team
             </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setPendingGameAction('reset')}
+              title="Reset all scores to 0 and restart at Question 1 (keeps teams)"
+            >
+              🔄 Reset Game
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ borderColor: 'rgba(248,113,113,0.45)', color: '#fecaca' }}
+              onClick={() => setPendingGameAction('end')}
+              title="End show, remove all teams, and require everyone to rejoin"
+            >
+              🛑 End Game
+            </button>
             <a
               href={`/tv/${state.roomCode}`}
               target="_blank"
@@ -314,6 +335,104 @@ export const HostPage: React.FC = () => {
             </a>
           </div>
         </header>
+
+        {/* Confirm Bar for Reset Game / End Game */}
+        {pendingGameAction && (
+          <div className="confirm-bar">
+            <div>
+              {pendingGameAction === 'end' ? (
+                <>
+                  <strong>End Game &amp; Remove All Teams?</strong> Everyone will be kicked back to
+                  the Join screen and must rejoin (Room Code <strong>{state.roomCode}</strong> stays
+                  the same).
+                </>
+              ) : (
+                <>
+                  <strong>Reset Game to Question 1?</strong> All team scores and streaks will reset
+                  to <strong>0</strong>, keeping everyone connected.
+                </>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  emit(pendingGameAction === 'end' ? 'end_game' : 'reset_game');
+                  setPendingGameAction(null);
+                }}
+              >
+                {pendingGameAction === 'end' ? 'Yes, End Game' : 'Yes, Reset Game'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-light btn-sm"
+                onClick={() => setPendingGameAction(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Live TV Accessibility & Photo Intro Controls */}
+        <section
+          className="card-dark"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            padding: '10px 16px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 700, opacity: 0.9 }}>
+              🔠 TV Text Size:
+            </span>
+            {[
+              { label: 'Normal', val: 1 },
+              { label: 'Large', val: 1.18 },
+              { label: 'XL', val: 1.35 },
+            ].map((opt) => {
+              const active = Math.abs((state.settings.tvTextScale ?? 1) - opt.val) < 0.05;
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  className={`btn btn-sm ${active ? 'btn-secondary' : 'btn-ghost'}`}
+                  onClick={() =>
+                    emit('update_settings', { settings: { tvTextScale: opt.val } })
+                  }
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 700, opacity: 0.9 }}>
+              🖼️ Photo Intro:
+            </span>
+            {[0, 2, 3, 4, 5].map((sec) => {
+              const active = (state.settings.photoIntroSec ?? 2) === sec;
+              return (
+                <button
+                  key={sec}
+                  type="button"
+                  className={`btn btn-sm ${active ? 'btn-secondary' : 'btn-ghost'}`}
+                  onClick={() =>
+                    emit('update_settings', { settings: { photoIntroSec: sec } })
+                  }
+                >
+                  {sec === 0 ? 'Off' : `${sec}s`}
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
         {/* Lobby Setup Controls */}
         {state.phase === 'lobby' && (
@@ -786,7 +905,8 @@ export const HostPage: React.FC = () => {
         )}
 
         {/* Active Question Host Controls */}
-        {(state.phase === 'question' ||
+        {(state.phase === 'intro' ||
+          state.phase === 'question' ||
           state.phase === 'all_in' ||
           state.phase === 'reveal' ||
           state.phase === 'scoreboard') &&
@@ -795,8 +915,17 @@ export const HostPage: React.FC = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <span className="badge" style={{ background: '#ede6da', color: 'var(--text-primary)' }}>
                   Round {hq.round} • Q{state.currentQuestionIndex + 1}/{state.totalQuestions} •{' '}
-                  {state.reviewingPrior ? 'REVIEWING' : state.phase.toUpperCase()}
+                  {state.reviewingPrior
+                    ? 'REVIEWING'
+                    : state.phase === 'intro'
+                    ? 'PHOTO INTRO'
+                    : state.phase.toUpperCase()}
                 </span>
+                {state.phase === 'intro' && (
+                  <span style={{ fontWeight: 800, color: '#b45309' }}>
+                    🖼️ Showing background photo on TV ({state.settings.photoIntroSec ?? 2}s)...
+                  </span>
+                )}
                 {state.phase === 'question' && (
                   <span style={{ fontWeight: 800, color: 'var(--accent)' }}>
                     {state.timerPaused ? 'PAUSED' : `${timerSec}s left`}
@@ -962,6 +1091,84 @@ export const HostPage: React.FC = () => {
             ))}
           </div>
         </section>
+
+        {/* MANAGE TEAMS (REMOVE ANY TEAM ANYTIME) */}
+        {state.teams.length > 0 && (
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h3 style={{ margin: 0 }}>Manage Teams ({state.teams.length})</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {state.teams.map((t) => (
+                <div
+                  key={t.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '8px 12px',
+                    borderRadius: 12,
+                    background: '#f7f1e7',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <AnimalAvatar avatar={t.avatar} size={36} />
+                    <div>
+                      <div style={{ fontWeight: 800 }}>
+                        {t.name}{' '}
+                        {!t.connected && !t.isBot && (
+                          <span style={{ fontSize: '0.76rem', color: '#b91c1c', fontWeight: 700 }}>
+                            (Disconnected)
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        {t.score.toLocaleString()} pts
+                        {t.streak >= 2 ? ` • 🔥 ${t.streak}x streak` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    style={{ color: '#b91c1c' }}
+                    onClick={() => setPendingRemoveTeam({ id: t.id, name: t.name })}
+                  >
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {pendingRemoveTeam && (
+              <div className="confirm-bar">
+                <div>
+                  <strong>Remove {pendingRemoveTeam.name}?</strong> They will be removed from the
+                  game and their mascot/color will be freed up.
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      emit('remove_team', { teamId: pendingRemoveTeam.id });
+                      setPendingRemoveTeam(null);
+                    }}
+                  >
+                    Yes, Remove
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-light btn-sm"
+                    onClick={() => setPendingRemoveTeam(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* MANUAL SCORE OVERRIDE WITH "ARE YOU SURE?" SAFETY GUARD */}
         {state.teams.length > 0 && (

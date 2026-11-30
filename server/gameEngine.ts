@@ -48,6 +48,7 @@ export interface InternalRoom {
   timerPaused: boolean;
   lastRevealDelta: Record<string, number>;
   autoRevealTimeout: NodeJS.Timeout | null;
+  introTimeout: NodeJS.Timeout | null;
 }
 
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -72,6 +73,7 @@ export class GameEngine {
     clearInterval(this.tickInterval);
     for (const room of this.rooms.values()) {
       if (room.autoRevealTimeout) clearTimeout(room.autoRevealTimeout);
+      if (room.introTimeout) clearTimeout(room.introTimeout);
     }
   }
 
@@ -99,6 +101,8 @@ export class GameEngine {
         enableSpeedBonus: true,
         enableStreaks: true,
         chatEnabled: true,
+        tvTextScale: 1,
+        photoIntroSec: 2,
       },
       activeDeckName: 'Sample Christmas Deck',
       questions: SAMPLE_CHRISTMAS_DECK.map((q) => ({ ...q })),
@@ -118,6 +122,7 @@ export class GameEngine {
       timerPaused: false,
       lastRevealDelta: {},
       autoRevealTimeout: null,
+      introTimeout: null,
     };
     this.rooms.set(roomCode, room);
     return room;
@@ -337,6 +342,59 @@ export class GameEngine {
     return { team };
   }
 
+  rejoinTeam(
+    roomCode: string,
+    socketId: string,
+    teamId: string
+  ): { team?: Team; error?: string } {
+    const room = this.getRoom(roomCode);
+    if (!room) return { error: 'Room not found.' };
+    const team = room.teams.get(teamId);
+    if (!team) return { error: 'That team is no longer in this room.' };
+
+    // Rebind socket to this team
+    for (const [sock, tid] of room.socketToTeamId.entries()) {
+      if (tid === teamId) room.socketToTeamId.delete(sock);
+    }
+    room.socketToTeamId.set(socketId, teamId);
+    team.connected = true;
+    return { team };
+  }
+
+  removeTeam(roomCode: string, teamId: string): boolean {
+    const room = this.getRoom(roomCode);
+    if (!room || !room.teams.has(teamId)) return false;
+
+    room.teams.delete(teamId);
+    room.submissions.delete(teamId);
+    room.wagers.delete(teamId);
+    for (const [sock, tid] of room.socketToTeamId.entries()) {
+      if (tid === teamId) room.socketToTeamId.delete(sock);
+    }
+
+    this.onRoomEvent(room.roomCode, 'team_removed', { teamId });
+
+    // If a live question is active and all remaining connected teams have answered, freeze timer
+    if (room.phase === 'question') {
+      const activeTeams = Array.from(room.teams.values()).filter((t) => t.connected || t.isBot);
+      if (activeTeams.length > 0 && activeTeams.every((t) => room.submissions.has(t.id))) {
+        room.phase = 'all_in';
+        room.timerPaused = true;
+        this.onRoomEvent(room.roomCode, 'all_answers_in', { count: room.submissions.size });
+        if (room.settings.autoRevealWhenAllIn) {
+          room.autoRevealTimeout = setTimeout(() => {
+            if (room.phase === 'all_in') {
+              this.revealAnswer(room.roomCode);
+              this.onBroadcast(room.roomCode);
+            }
+          }, 1600);
+        }
+      }
+    }
+
+    return true;
+  }
+
   spawnBotTeam(roomCode: string): { team?: Team; error?: string } {
     const room = this.getRoom(roomCode);
     if (!room) return { error: 'Room not found.' };
@@ -425,6 +483,10 @@ export class GameEngine {
       clearTimeout(room.autoRevealTimeout);
       room.autoRevealTimeout = null;
     }
+    if (room.introTimeout) {
+      clearTimeout(room.introTimeout);
+      room.introTimeout = null;
+    }
 
     const nextIdx = room.currentQuestionIndex + 1;
     if (nextIdx >= room.questions.length) {
@@ -453,7 +515,7 @@ export class GameEngine {
       return room;
     }
 
-    return this.beginActiveQuestion(room, q);
+    return this.launchQuestionOrIntro(room, q);
   }
 
   beginWagerQuestion(roomCode: string): InternalRoom | undefined {
@@ -461,6 +523,36 @@ export class GameEngine {
     if (!room || room.phase !== 'wager') return undefined;
     const q = room.questions[room.currentQuestionIndex];
     if (!q) return undefined;
+    return this.launchQuestionOrIntro(room, q);
+  }
+
+  private launchQuestionOrIntro(room: InternalRoom, q: Question): InternalRoom {
+    if (room.introTimeout) {
+      clearTimeout(room.introTimeout);
+      room.introTimeout = null;
+    }
+    const introSec = Math.max(0, Number(room.settings.photoIntroSec ?? 2));
+    const hasCustomPhoto = Boolean(
+      q.questionBackground &&
+        (q.questionBackground.startsWith('http') || q.questionBackground.startsWith('data:image'))
+    );
+
+    if (hasCustomPhoto && introSec > 0) {
+      const qIdx = room.currentQuestionIndex;
+      room.phase = 'intro';
+      room.timerTotalMs = q.timerSec * 1000;
+      room.timerRemainingMs = q.timerSec * 1000;
+      room.timerPaused = true;
+      room.introTimeout = setTimeout(() => {
+        room.introTimeout = null;
+        if (room.phase === 'intro' && room.currentQuestionIndex === qIdx) {
+          this.beginActiveQuestion(room, q);
+          this.onBroadcast(room.roomCode);
+        }
+      }, introSec * 1000);
+      return room;
+    }
+
     return this.beginActiveQuestion(room, q);
   }
 
@@ -815,6 +907,10 @@ export class GameEngine {
       clearTimeout(room.autoRevealTimeout);
       room.autoRevealTimeout = null;
     }
+    if (room.introTimeout) {
+      clearTimeout(room.introTimeout);
+      room.introTimeout = null;
+    }
     if (resetScores) {
       for (const team of room.teams.values()) {
         team.score = 0;
@@ -834,6 +930,25 @@ export class GameEngine {
     room.timerTotalMs = 0;
     room.timerPaused = false;
     room.settings.roomLocked = false;
+    return room;
+  }
+
+  resetGame(roomCode: string): InternalRoom | undefined {
+    const room = this.returnToLobby(roomCode, true);
+    if (!room) return undefined;
+    if (room.questions.length > 0) {
+      return this.startNextQuestion(roomCode);
+    }
+    return room;
+  }
+
+  endGame(roomCode: string): InternalRoom | undefined {
+    const room = this.returnToLobby(roomCode, true);
+    if (!room) return undefined;
+    room.teams.clear();
+    room.socketToTeamId.clear();
+    room.chatMessages = [];
+    this.onRoomEvent(room.roomCode, 'game_ended', {});
     return room;
   }
 
@@ -925,7 +1040,7 @@ export class GameEngine {
       room.phase === 'finished';
 
     const currentQuestion: PublicQuestion | null =
-      q && room.phase !== 'wager'
+      q && room.phase !== 'wager' && room.phase !== 'intro'
         ? {
             id: q.id,
             round: q.round,
@@ -943,6 +1058,17 @@ export class GameEngine {
                   answerExplanation: q.answerExplanation,
                 }
               : {}),
+          }
+        : q && room.phase === 'intro'
+        ? {
+            id: q.id,
+            round: q.round,
+            type: q.type,
+            question: '',
+            timerSec: q.timerSec,
+            doublePoints: q.doublePoints,
+            finalWager: q.finalWager,
+            questionBackground: q.questionBackground,
           }
         : q && room.phase === 'wager'
         ? {
