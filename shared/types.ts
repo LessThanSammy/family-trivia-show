@@ -167,6 +167,7 @@ export interface RoomSettings {
   customThemeColors?: string[];
   tvTextScale?: number;
   photoIntroSec?: number;
+  largeCrowdMode?: boolean;
 }
 
 export interface PublicRoomState {

@@ -296,7 +296,7 @@ export const TvPage: React.FC = () => {
                     textShadow: '0 2px 10px rgba(0,0,0,0.75)',
                   }}
                 >
-                  Teams in the Living Room
+                  {state.settings.largeCrowdMode ? 'Teams Ready to Play' : 'Teams in the Living Room'}
                 </h2>
                 {state.teams.length === 0 ? (
                   <div style={{ textAlign: 'center', padding: '5vh 2vw', opacity: 0.9, fontSize: '1.15rem' }}>
@@ -304,7 +304,7 @@ export const TvPage: React.FC = () => {
                   </div>
                 ) : (
                   <div className="tv-bc-roster-grid">
-                    {state.teams.map((team) => (
+                    {state.teams.slice(0, 12).map((team) => (
                       <div key={team.id} className="tv-bc-roster-tile">
                         <div className="tv-pod-avatar" style={{ padding: 4 }}>
                           <AnimalAvatar avatar={team.avatar} size={68} />
@@ -320,6 +320,26 @@ export const TvPage: React.FC = () => {
                         </div>
                       </div>
                     ))}
+                    {state.teams.length > 12 && (
+                      <div
+                        className="tv-bc-roster-tile"
+                        style={{
+                          justifyContent: 'center',
+                          background: 'rgba(253, 224, 71, 0.14)',
+                          borderColor: 'rgba(253, 224, 71, 0.45)',
+                        }}
+                      >
+                        <div
+                          className="font-display"
+                          style={{ fontSize: 'clamp(1.2rem, 1.8vw, 1.8rem)', color: '#fde047', fontWeight: 700 }}
+                        >
+                          +{state.teams.length - 12}
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem', opacity: 0.95 }}>
+                          more teams
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -354,10 +374,10 @@ export const TvPage: React.FC = () => {
               >
                 {allWagersIn
                   ? 'Waiting for the Host to review wagers and reveal the final question...'
-                  : 'Lock in your wager on your phone before the final question appears!'}
+                  : `Lock in your wager on your phone! (${state.wagersLocked.length} / ${state.teams.length} locked)`}
               </p>
               <div className="speed-feed" style={{ justifyContent: 'center', gap: '1vw' }}>
-                {state.teams.map((t) => {
+                {state.teams.slice(0, 12).map((t) => {
                   const locked = state.wagersLocked.includes(t.id);
                   return (
                     <div
@@ -385,6 +405,23 @@ export const TvPage: React.FC = () => {
                     </div>
                   );
                 })}
+                {state.teams.length > 12 && (
+                  <div
+                    className="tv-glass"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '1vh 1.3vw',
+                      borderRadius: 999,
+                      borderColor: 'rgba(253, 224, 71, 0.5)',
+                      color: '#fde047',
+                      fontWeight: 800,
+                      fontSize: 'clamp(0.9rem, 1.15vw, 1.2rem)',
+                    }}
+                  >
+                    +{state.teams.length - 12} more teams
+                  </div>
+                )}
               </div>
             </section>
           )}
@@ -545,6 +582,19 @@ export const TvPage: React.FC = () => {
                     ? 'Final Podium!'
                     : `Scoreboard — After Round ${q?.round ?? ''}`}
                 </h2>
+                {state.teams.length > 6 && (
+                  <div
+                    style={{
+                      marginTop: 4,
+                      fontSize: 'clamp(0.9rem, 1.25vw, 1.25rem)',
+                      color: '#fef3c7',
+                      fontWeight: 700,
+                      textShadow: '0 2px 8px rgba(0,0,0,0.75)',
+                    }}
+                  >
+                    Showing Top 6 of {state.teams.length} Teams
+                  </div>
+                )}
               </div>
               <div className="tv-bc-podium-list">
                 {state.teams.slice(0, 6).map((team, idx) => (
@@ -607,52 +657,99 @@ export const TvPage: React.FC = () => {
           <footer
             className={`tv-podium-dock tv-intro-fade ${introShowcase ? 'intro-hidden' : ''}`}
           >
-            {state.teams.map((t) => {
-              const sub = state.submissions.find((s) => s.teamId === t.id);
-              const exObj =
-                EXPRESSIONS.find((e) => e.id === t.avatar.expression) ?? EXPRESSIONS[0];
-              const isReacting = Boolean(t.lastReactAt && Date.now() - t.lastReactAt < 2500);
-              const earnedPts =
-                state.phase === 'reveal' && sub?.pointsAwarded !== undefined
-                  ? sub.pointsAwarded
-                  : undefined;
+            {(() => {
+              const dockTeams =
+                state.teams.length <= 8
+                  ? state.teams
+                  : [...state.teams]
+                      .sort((a, b) => {
+                        const subA = state.submissions.find((s) => s.teamId === a.id);
+                        const subB = state.submissions.find((s) => s.teamId === b.id);
+                        if (state.phase === 'reveal') {
+                          const ptsDiff = (subB?.pointsAwarded ?? -1) - (subA?.pointsAwarded ?? -1);
+                          if (ptsDiff !== 0) return ptsDiff;
+                        }
+                        if (subA && !subB) return -1;
+                        if (!subA && subB) return 1;
+                        if (subA && subB) return subA.elapsedMs - subB.elapsedMs;
+                        return b.score - a.score;
+                      })
+                      .slice(0, 8);
+              const overflowCount = state.teams.length - dockTeams.length;
 
               return (
-                <div
-                  key={t.id}
-                  className={`tv-podium-pod tv-glass ${
-                    earnedPts !== undefined && earnedPts > 0
-                      ? 'earned'
-                      : sub
-                      ? 'buzzed'
-                      : ''
-                  } ${isReacting ? 'reacting' : ''}`}
-                >
-                  <div
-                    className="tv-pod-avatar"
-                    style={{ borderColor: t.avatar.accentColor || 'rgba(255,255,255,0.6)' }}
-                  >
-                    {isReacting && <span className="react-bubble">{exObj.emoji}</span>}
-                    <AnimalAvatar avatar={t.avatar} size={podAvatarSize} />
-                  </div>
-                  <div className="tv-pod-info">
-                    <div className="tv-pod-name">{t.name}</div>
-                    <div className="tv-pod-status">
-                      {sub ? (
-                        <span className="tv-pod-speed">⚡ {(sub.elapsedMs / 1000).toFixed(1)}s</span>
-                      ) : (
-                        <span className="tv-pod-waiting">Thinking...</span>
-                      )}
-                      {earnedPts !== undefined && (
-                        <span className={`tv-pod-pts ${earnedPts > 0 ? 'plus' : 'zero'}`}>
-                          {earnedPts > 0 ? `+${earnedPts.toLocaleString()}` : earnedPts.toLocaleString()}
-                        </span>
-                      )}
+                <>
+                  {dockTeams.map((t) => {
+                    const sub = state.submissions.find((s) => s.teamId === t.id);
+                    const exObj =
+                      EXPRESSIONS.find((e) => e.id === t.avatar.expression) ?? EXPRESSIONS[0];
+                    const isReacting = Boolean(t.lastReactAt && Date.now() - t.lastReactAt < 2500);
+                    const earnedPts =
+                      state.phase === 'reveal' && sub?.pointsAwarded !== undefined
+                        ? sub.pointsAwarded
+                        : undefined;
+
+                    return (
+                      <div
+                        key={t.id}
+                        className={`tv-podium-pod tv-glass ${
+                          earnedPts !== undefined && earnedPts > 0
+                            ? 'earned'
+                            : sub
+                            ? 'buzzed'
+                            : ''
+                        } ${isReacting ? 'reacting' : ''}`}
+                      >
+                        <div
+                          className="tv-pod-avatar"
+                          style={{ borderColor: t.avatar.accentColor || 'rgba(255,255,255,0.6)' }}
+                        >
+                          {isReacting && <span className="react-bubble">{exObj.emoji}</span>}
+                          <AnimalAvatar avatar={t.avatar} size={podAvatarSize} />
+                        </div>
+                        <div className="tv-pod-info">
+                          <div className="tv-pod-name">{t.name}</div>
+                          <div className="tv-pod-status">
+                            {sub ? (
+                              <span className="tv-pod-speed">⚡ {(sub.elapsedMs / 1000).toFixed(1)}s</span>
+                            ) : (
+                              <span className="tv-pod-waiting">Thinking...</span>
+                            )}
+                            {earnedPts !== undefined && (
+                              <span className={`tv-pod-pts ${earnedPts > 0 ? 'plus' : 'zero'}`}>
+                                {earnedPts > 0 ? `+${earnedPts.toLocaleString()}` : earnedPts.toLocaleString()}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {overflowCount > 0 && (
+                    <div
+                      className="tv-podium-pod tv-glass"
+                      style={{
+                        justifyContent: 'center',
+                        borderColor: 'rgba(253, 224, 71, 0.5)',
+                        minWidth: 'auto',
+                        padding: '0 14px',
+                      }}
+                    >
+                      <div className="tv-pod-info" style={{ textAlign: 'center' }}>
+                        <div className="tv-pod-name" style={{ color: '#fde047' }}>
+                          +{overflowCount} more
+                        </div>
+                        <div className="tv-pod-status" style={{ justifyContent: 'center' }}>
+                          <span className="tv-pod-waiting">
+                            {state.submissions.length}/{state.teams.length} in
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  )}
+                </>
               );
-            })}
+            })()}
           </footer>
         ) : (
           <div style={{ height: 0 }} />

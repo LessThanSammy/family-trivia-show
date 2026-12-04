@@ -103,6 +103,7 @@ export class GameEngine {
         chatEnabled: true,
         tvTextScale: 1,
         photoIntroSec: 2,
+        largeCrowdMode: false,
       },
       activeDeckName: 'Sample Christmas Deck',
       questions: SAMPLE_CHRISTMAS_DECK.map((q) => ({ ...q })),
@@ -267,6 +268,7 @@ export class GameEngine {
   }
 
   getTakenAnimals(room: InternalRoom): Record<string, string> {
+    if (room.settings.largeCrowdMode) return {};
     const taken: Record<string, string> = {};
     for (const team of room.teams.values()) {
       taken[team.avatar.animal] = team.name;
@@ -275,6 +277,7 @@ export class GameEngine {
   }
 
   getTakenColors(room: InternalRoom): Record<string, string> {
+    if (room.settings.largeCrowdMode) return {};
     const taken: Record<string, string> = {};
     for (const team of room.teams.values()) {
       taken[team.avatar.accentColor.toLowerCase()] = team.name;
@@ -315,16 +318,18 @@ export class GameEngine {
       return { error: 'This room is locked by the Host — no new teams can join.' };
     }
 
-    for (const other of room.teams.values()) {
-      if (other.avatar.animal === avatar.animal) {
-        return {
-          error: `That animal is already claimed by "${other.name}"! Pick another animal.`,
-        };
-      }
-      if (other.avatar.accentColor.toLowerCase() === avatar.accentColor.toLowerCase()) {
-        return {
-          error: `That color is already claimed by "${other.name}"! Pick another color.`,
-        };
+    if (!room.settings.largeCrowdMode) {
+      for (const other of room.teams.values()) {
+        if (other.avatar.animal === avatar.animal) {
+          return {
+            error: `That animal is already claimed by "${other.name}"! Pick another animal.`,
+          };
+        }
+        if (other.avatar.accentColor.toLowerCase() === avatar.accentColor.toLowerCase()) {
+          return {
+            error: `That color is already claimed by "${other.name}"! Pick another color.`,
+          };
+        }
       }
     }
 
@@ -399,14 +404,18 @@ export class GameEngine {
     const room = this.getRoom(roomCode);
     if (!room) return { error: 'Room not found.' };
 
+    const allAnimals = getAnimalsForTheme(room.settings.themeId);
     const taken = new Set(Array.from(room.teams.values()).map((t) => t.avatar.animal));
-    const available = getAnimalsForTheme(room.settings.themeId).filter((a) => !taken.has(a.id));
+    const available = room.settings.largeCrowdMode
+      ? allAnimals
+      : allAnimals.filter((a) => !taken.has(a.id));
     if (available.length === 0) return { error: 'All animals are already taken!' };
 
     const takenColors = this.getTakenColors(room);
     const availableColors = this.getAvailableColors(room);
-    const freeColor =
-      availableColors.find((c) => !takenColors[c.toLowerCase()]) ?? availableColors[0] ?? '#d97706';
+    const freeColor = room.settings.largeCrowdMode
+      ? availableColors[room.teams.size % Math.max(1, availableColors.length)] ?? '#d97706'
+      : availableColors.find((c) => !takenColors[c.toLowerCase()]) ?? availableColors[0] ?? '#d97706';
 
     const botNames = [
       'Snowball Squad',
@@ -416,7 +425,9 @@ export class GameEngine {
       'Mistletoe Mavens',
       'Tinsel Titans',
     ];
-    const animal = available[0].id;
+    const animal = room.settings.largeCrowdMode
+      ? available[room.teams.size % available.length].id
+      : available[0].id;
     const usedNames = new Set(Array.from(room.teams.values()).map((t) => t.name));
     const name = botNames.find((n) => !usedNames.has(n)) ?? `Bot Team ${room.teams.size + 1}`;
     const accessories: AvatarConfig['accessory'][] = [

@@ -530,18 +530,51 @@ export const HostPage: React.FC = () => {
               </div>
             </div>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
-              <input
-                type="checkbox"
-                checked={state.settings.autoRevealWhenAllIn}
-                onChange={(e) =>
-                  emit('update_settings', {
-                    settings: { autoRevealWhenAllIn: e.target.checked },
-                  })
-                }
-              />
-              Auto-reveal answer after “All Answers In!”
-            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={state.settings.autoRevealWhenAllIn}
+                  onChange={(e) =>
+                    emit('update_settings', {
+                      settings: { autoRevealWhenAllIn: e.target.checked },
+                    })
+                  }
+                />
+                Auto-reveal answer after “All Answers In!”
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(state.settings.largeCrowdMode)}
+                  onChange={(e) =>
+                    emit('update_settings', {
+                      settings: { largeCrowdMode: e.target.checked },
+                    })
+                  }
+                />
+                <span>
+                  🏟️ Large Crowd / Town Hall Mode{' '}
+                  <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                    (10+ players can share animals &amp; colors; TV shows Top 8/12 cleanly)
+                  </span>
+                </span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={state.settings.chatEnabled}
+                  onChange={(e) =>
+                    emit('update_settings', {
+                      settings: { chatEnabled: e.target.checked },
+                    })
+                  }
+                />
+                💬 Enable Post-Answer Team Chat
+              </label>
+            </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
