@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { formatFontForSheet, normalizeFontDisplay } from '../shared/themes.js';
 import type { Question, QuestionType, ThemeConfig } from '../shared/types.js';
 import { SAMPLE_CHRISTMAS_DECK } from './sampleDeck.js';
 
@@ -84,7 +85,7 @@ function parseThemesSheet(sheet: XLSX.WorkSheet): ThemeConfig[] {
       textMuted: String(r.text_muted ?? '#56645c').trim(),
       accent: String(r.accent ?? '#e85d4a').trim(),
       accentSecondary: String(r.accent_secondary ?? '#f2b705').trim(),
-      fontDisplay: String(r.font_display ?? "'Fredoka', sans-serif").trim(),
+      fontDisplay: normalizeFontDisplay(r.font_display),
       backgroundStyle,
       teamColors: teamColors.length >= 2 ? teamColors : ['#e85d4a', '#0284c7', '#f2b705', '#10b981'],
       isCustom: !['christmas', 'thanksgiving', 'birthday', 'classic'].includes(id),
@@ -274,7 +275,7 @@ export function buildMasterTemplateBuffer(themes: ThemeConfig[]): Buffer {
     bg_surface: t.bgSurface,
     accent: t.accent,
     accent_secondary: t.accentSecondary,
-    font_display: t.fontDisplay ?? "'Fredoka', sans-serif",
+    font_display: formatFontForSheet(t.fontDisplay),
     background_style: t.backgroundStyle,
     team_colors: t.teamColors.join(','),
   }));
@@ -331,7 +332,7 @@ export function buildExportMasterWorkbookBuffer(
     bg_surface: t.bgSurface,
     accent: t.accent,
     accent_secondary: t.accentSecondary,
-    font_display: t.fontDisplay ?? "'Fredoka', sans-serif",
+    font_display: formatFontForSheet(t.fontDisplay),
     background_style: t.backgroundStyle,
     team_colors: t.teamColors.join(','),
   }));

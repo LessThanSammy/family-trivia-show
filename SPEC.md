@@ -27,10 +27,10 @@ flowchart LR
 
 ### A. TV / Big Screen Display (`/tv/:roomCode`)
 Safe to cast to the living room TV (Chromecast, AirPlay, HDMI) with a **locked 16:9 (`100vh`) broadcast layout** so nothing ever clips off the bottom:
-- **Cinematic 35% Frosted Glass**: Background images remain clear and vibrant through a subtle edge vignette and 35% dark smoked frosted-glass panels positioned in a lower-stage broadcast composition.
-- **Lobby**: Show title, custom theme visuals/animations, giant **QR Code** + **4-letter Room Code**, and teams popping in with their **customizable Animal Avatars** (showing live expressions and accessories).
-- **Live Question**: Prominent full-width broadcast **countdown timer** (turns pulsing red at `<= 5s`), high-visibility glowing **2X Double Points / Final Wager** callout pills, optional **per-question unique background** (falls back to overall contest background), optional **photo, GIF, or emoji clue**, and sleek dark-glass answer lozenges.
-- **Unified Contestant Podium Dock**: Combines the live speed feed and live team mascots into a single compact bottom bar — showing each team's live animal mascot (with expressions & reactions), name, buzz-in speed (`⚡ 2.4s`), and revealed round points (`+1,335`).
+- **Cinematic 35% Frosted Glass & TV Text Scaling**: Background images remain clear and vibrant through a subtle edge vignette and 35% dark smoked frosted-glass panels positioned in a lower-stage broadcast composition. Supports live **TV Text Scale (`Normal / Large / XL`)** controlled from the Host screen for readability across big living rooms or conference rooms.
+- **Lobby**: Show title, custom theme visuals/animations, extra-large **QR Code** + **4-letter Room Code** (with optional live `LAN_IP` override for local Wi-Fi / Chromebook Crostini), and teams popping in with their **customizable Animal Avatars** (showing live expressions and accessories).
+- **Synced Photo Intro & Live Question**: Optional configurable **clean background photo intro (`0–5s`, default `2s`)** synced across screens before the question card fades in, followed by a prominent full-width broadcast **countdown timer** (turns pulsing red at `<= 5s`), high-visibility glowing **2X Double Points / Final Wager** callout pills, optional **per-question unique background** (falls back to overall contest background), optional **photo, GIF, or emoji clue**, and sleek dark-glass answer lozenges.
+- **Unified Contestant Podium Dock & Large Crowd Mode**: Combines the live speed feed and live team mascots into a single compact bottom bar — showing each team's live animal mascot (with expressions & reactions), name, buzz-in speed (`⚡ 2.4s`), and revealed round points (`+1,335`). In **Large Crowd / Town Hall Mode** (10+ teams), the TV automatically caps visible mascots and leaderboard rows cleanly so the 16:9 layout never overflows.
 - **All-Answered Moment**: As soon as the final team submits, the timer freezes automatically with an animated **"All Answers In!"** celebration + chime (with optional auto-reveal toggle).
 - **Answer Reveal & Explanation**: Displays the glowing emerald/gold **correct answer** alongside a compact gold-accented **"Did You Know?"** explanation ribbon, awards base + speed + automatic streak + double-points bonuses, and plays player/host celebration animations (like confetti).
 - **Scoreboard Cadence**: Automatically displays the full animated **TV Scoreboard every 3 rounds** (or anytime the Host clicks "Show Scoreboard").
@@ -39,7 +39,7 @@ Safe to cast to the living room TV (Chromecast, AirPlay, HDMI) with a **locked 1
 
 ### B. Host Controller (`/host`)
 Protected by a **Host PIN** (so players can't peek):
-- **Game Controls**: Start, Next Question, **Pause Timer**, **+15s Add Time**, Reveal Answer, Show Scoreboard, Skip, **Lock Room**, **Auto-Reveal when all answers are in** toggle, and **⏮️ Review Prior Question** (jump back to any previously revealed question + answers across TV & phones, then **Resume Live Show** right where you left off).
+- **Game Controls**: Start, Next Question, **Pause Timer**, **+15s Add Time**, Reveal Answer, Show Scoreboard, Skip, **Lock Room**, **End Game / Reset Game**, **Remove Team**, **Auto-Reveal when all answers are in** toggle, **TV Text Scale (`Normal / Large / XL`)**, **Photo Intro duration (`0–5s`)**, **Large Crowd / Town Hall Mode** toggle (allows 10+ teams to share animals & colors), live **QR `LAN_IP` override**, and **⏮️ Review Prior Question** (jump back to any previously revealed question + answers across TV & phones, then **Resume Live Show** right where you left off).
 - **Final Wager Review & Override Gate**: Wager rounds hold on the wager screen (never auto-starting the question) so Stella can review every team's bet, directly **Set/Override** any team's wager amount, or **Unlock** a team's bet so they can re-submit on their phone before clicking **Show Final Question & Start Timer**.
 - **Deck & Theme Switching**: Pick any Question Deck tab loaded from the Master Google Sheet and pair it with any Theme from the `Themes` tab.
 - **Live Intel**: Sees the correct answer, explanation/host notes, and every team's live submission status + answer text + response time.
@@ -55,7 +55,7 @@ Protected by a **Host PIN** (so players can't peek):
 
 ### C. Team Phone View (`/play`)
 No accounts or app installs required:
-- Scan QR code or enter 4-letter Room Code → pick a **Team Name** and build a **Custom Animal Avatar**.
+- Scan QR code or enter 4-letter Room Code → pick a **Team Name** and build a **Custom Animal Avatar** (with **seamless auto-rejoin on browser refresh** so players don't lose their team or score if their phone screen locks or reloads).
 - Clean, thumb-friendly input matching the active question type (including **emoji clues and photo/GIF clue media** rendered right above the answer choices):
   - **Multiple Choice** (4 big colored tiles)
   - **True / False** (2 big tiles)
@@ -92,7 +92,7 @@ On **Reveal**, each team's phone displays the exact breakdown (e.g., `+1,310 pts
 
 ## 4. Custom Kahoot-Style Animal Mascots (Editable Catalog)
 
-Built as a layered vector (SVG) character creator right in the Team Join flow. **Uniqueness Lock**: once a team claims an animal, it is locked out for other teams in that room so every team has a unique mascot.
+Built as a layered vector (SVG) character creator right in the Team Join flow. **Uniqueness Lock**: in standard family mode, once a team claims an animal or color, it is locked out for other teams in that room so every team has a unique mascot. When **Large Crowd / Town Hall Mode** is enabled by the Host, animal and color uniqueness locks are relaxed so 10+ players/teams can freely share mascots and colors.
 
 ### A. Current Animal Mascots (10 Core + Seasonal Theme Exclusives)
 
@@ -214,7 +214,7 @@ Used by both **Theme Studio** (Show Logo, Contest Background) and **Question Edi
 - Clear context header (e.g., *"Choose Clue Image for Question 3"* or *"Choose Contest-Wide Background"*).
 - **Two Clean Tabs**: **🔍 Search Photos & GIFs** (search bar + quick holiday chips + Wikimedia Commons & curated gallery) and **📤 Upload from Computer / Paste URL**.
 - **Unsquished 16:9 Cards**: Every image uses `aspect-ratio: 16 / 9; object-fit: cover` with a single unmistakable **Apply** button at the bottom.
-- **Google Drive Upload via Apps Script**: When Stella uploads a local image from her computer and the Google Sheet webhook is configured, the server sends the image to [`google-apps-script/Code.gs`](file:///home/antigravity/LessThanSammy/family-trivia-show/google-apps-script/Code.gs), which saves it into a `Family Trivia Images` folder in Google Drive (shared view-only by link) and returns a clean `https://drive.google.com/thumbnail?id=...&sz=w1600` URL to store in the Sheet cell (avoiding Google Sheets' 50,000-character cell limit). When offline / without a webhook, local uploads still work immediately as local data URLs.
+- **Google Drive Upload via Apps Script**: When Stella uploads a local image from her computer and the Google Sheet webhook is configured, the server sends the image to [`google-apps-script/Code.gs`](./google-apps-script/Code.gs), which saves it into a `Family Trivia Images` folder in Google Drive (shared view-only by link) and returns a clean `https://drive.google.com/thumbnail?id=...&sz=w1600` URL to store in the Sheet cell (avoiding Google Sheets' 50,000-character cell limit). When offline / without a webhook, local uploads still work immediately as local data URLs.
 
 ---
 
@@ -224,7 +224,7 @@ Stella maintains **ONE Master Google Sheet** in Google Drive (e.g., **`Stella's 
 
 ### A. Durable Configuration Saving (Two-Way Google Sheets Sync)
 - **Local MacBook dev**: Custom themes automatically persist to `data/themes.json` and edited question decks persist to `data/decks.json` on disk.
-- **Auto-Sync on Save (`☁️ Auto-Synced to Google Sheet`)**: Deploy the included [`google-apps-script/Code.gs`](file:///home/antigravity/LessThanSammy/family-trivia-show/google-apps-script/Code.gs) web app inside Stella's Google Sheet and set `SHEET_WEBHOOK_URL` + `SHEET_WEBHOOK_SECRET` in `.env` (or Render.com). Saving in **Theme Studio** auto-syncs the `Themes` tab; saving, adding, deleting, or reordering in the **Question Editor** auto-syncs the full active Question Deck tab (all 16 columns) and uploads any local `data:` images to Google Drive first so clean URLs are written to the Sheet. A manual **☁️ Push to Google Sheet** button remains available in the Sheet Loader too.
+- **Auto-Sync on Save (`☁️ Auto-Synced to Google Sheet`)**: Deploy the included [`google-apps-script/Code.gs`](./google-apps-script/Code.gs) web app inside Stella's Google Sheet and set `SHEET_WEBHOOK_URL` + `SHEET_WEBHOOK_SECRET` in `.env` (or Render.com). Saving in **Theme Studio** auto-syncs the `Themes` tab; saving, adding, deleting, or reordering in the **Question Editor** auto-syncs the full active Question Deck tab (all 16 columns) and uploads any local `data:` images to Google Drive first so clean URLs are written to the Sheet. A manual **☁️ Push to Google Sheet** button remains available in the Sheet Loader too.
 - **Safe Pull (No Silent Overwrite)**: Clicking **⬇️ Pull from Sheet** reads Question Deck tabs without overwriting your local Theme Studio edits unless you explicitly check *"Also overwrite my local Theme Studio settings from the Sheet's `Themes` tab"*.
 - **Instant Backup (`📥 Export Updated .xlsx`)**: Anytime (with or without the webhook), download `Stellas-Family-Trivia-Updated.xlsx` containing all current Themes and edited Question Decks, plus **Export / Import `family-trivia-themes.json`** in the Theme Studio.
 - **Master Google Sheet (`Themes` Tab + Many Question Deck Tabs)**: Stella maintains all her themes once on the `Themes` tab, and adds as many Question Deck tabs as she wants (e.g., `Christmas 2026`, `Thanksgiving 2026`, `Family Classics`). Every non-`Themes` tab automatically appears in the Host screen's **Question Deck Dropdown**, and all question metadata (including `question_background` and `media`) travels with its Question Deck tab.
@@ -245,7 +245,7 @@ Stella maintains **ONE Master Google Sheet** in Google Drive (e.g., **`Stella's 
 | `bg_surface` | `#1c3d2c` | Secondary panel surface hex color |
 | `accent` | `#c8342b` | Primary button & highlight hex color |
 | `accent_secondary` | `#d99b26` | Secondary highlight hex color |
-| `font_display` | `'Fredoka', sans-serif` | TV & heading font family |
+| `font_display` | `"Fredoka", sans-serif` | TV & heading font family (double-quoted on Sheet write-back so Google Sheets never strips a leading `'`; legacy stripped values are auto-repaired on parse) |
 | `background_style` | `snow` | `snow`, `leaves`, `confetti`, or `warm-studio` |
 | `team_colors` | `#15803d,#c8342b,#f3f4f6,#94a3b8,#d99b26` | Comma-separated unique team color swatches |
 
@@ -256,7 +256,7 @@ Every tab other than `Themes` is automatically listed as a selectable Question D
 | Column | Example | Notes |
 | --- | --- | --- |
 | `round` | `1` | Groups questions into rounds (scoreboard every 3 rounds) |
-| `type` | `multiple_choice` | `multiple_choice`, `true_false`, `short_answer`, `picture_emoji` |
+| `type` | `multiple_choice` | `multiple_choice`, `true_false`, `short_answer`, `picture_emoji` (parser normalizes spaces/hyphens, e.g. `multiple choice` → `multiple_choice`) |
 | `question` | `Which reindeer has a shiny red nose?` | Displayed on TV & phones |
 | `media` | `🦌🔴✨` or image/GIF URL | Optional emoji clue, photo, or GIF (travels with the question) |
 | `option_a`..`option_d` | `Dasher`, `Rudolph`, ... | Used for multiple choice |
@@ -271,7 +271,7 @@ Every tab other than `Themes` is automatically listed as a selectable Question D
 
 ### C. AI Fact-Check Pass (On Import or On Demand)
 When a Question Deck is loaded (or when Stella clicks **Run AI Fact-Check**):
-- Every non-`family_insider` row has **its question, correct answer, AND `answer_explanation` / background info** checked server-side by **Gemini (`gemini-2.5-flash`)** for factual accuracy, ambiguity, or outdated details.
+- Every non-`family_insider` row has **its question, correct answer, AND `answer_explanation` / background info** checked server-side by **Gemini (`gemini-3.5-flash-lite`, with automatic 404 fallback across Flash models and optional `GEMINI_MODEL` override)** for factual accuracy, ambiguity, or outdated details.
 - Stella sees a clean review list: **Verified ✅**, **Heads-Up ⚠️** (with suggested fix + 1-click **Accept Suggested Fix** or **Keep Mine**), and **Family Lore 🏠** (skipped).
 
 ---
@@ -284,20 +284,21 @@ When a Question Deck is loaded (or when Stella clicks **Run AI Fact-Check**):
   - **Local dev**: Server persists custom themes automatically to `data/themes.json`.
   - **Cloud-durable (Render free tier)**: All themes live on the **`Themes` tab** of Stella's **Master Google Sheet** (auto-loaded via `MASTER_SHEET_URL` env var or pasted in-app), all question sets live as separate tabs in that same workbook, and **Export / Import `family-trivia-themes.json`** provides instant JSON backup/restore in Google Drive.
 - **Spreadsheet Parsing**: Direct Google Sheets XLSX fetch + SheetJS (`xlsx`) for multi-tab workbooks and uploaded `.xlsx`/`.csv` files.
-- **AI Fact-Checker**: Gemini API (`gemini-2.5-flash`, called server-side so API keys are never exposed to the browser).
+- **AI Fact-Checker**: Gemini API (`gemini-3.5-flash-lite` by default with automatic 404 model fallback, called server-side so API keys are never exposed to the browser).
 - **Security**:
   - Host PIN required to access `/host`, import decks, or edit themes (`HOST_PIN`, default `1234`).
   - Ephemeral 4-letter Room Codes + Host **"Lock Room"** button once all family teams have joined.
   - Optional IP allowlist middleware via `ALLOWED_IPS` environment variable when deployed.
-- **Local Multi-Screen Simulator Mode (`/sim`)**:
+- **Local Multi-Screen Simulator Mode (`/sim`) & 1-Click Launchers**:
   - Built right into the app for development on MacBook: opens a single split-screen view showing the **TV Display**, **Host Controller**, and **2–3 interactive Team Phones** side-by-side — plus a **"Spawn Bot Teams"** button — so you can test the entire experience locally with `pnpm dev`.
-- **Cloud Hosting**: Ready to deploy as a single web service on **Render.com** (`render.yaml`, `Dockerfile`, `.env.example`, and `DEPLOY.md` included in the repo).
+  - **1-Click Launchers**: Double-clickable macOS launcher (`Start Trivia Show.command`) and ChromeOS Linux (Chromebook) setup/launch/update scripts (`CHROMEBOOK.md` + `chromebook/`) with live `LAN_IP` QR override.
+- **Cloud Hosting**: Ready to deploy as a single-replica web service on **Render.com** (`render.yaml`, `Dockerfile`, `.env.example`, and `DEPLOY.md` included in the repo). Active room state lives in memory, so cloud deploys must run **1 instance** during live events.
 
 ---
 
 ## 8. Build Status (All 4 Phases Complete)
 
 - **Phase 1 — Playable Core & Simulator** ✅: Scaffolded `family-trivia-show`, Server + Lobby (QR/code + Custom Animal Avatar builder with unique animal & unique color locks + seasonal Reindeer & Turkey) + Live Question on TV + Phone buzzers + Automatic Speed & Streak scoring + `"All Answers In!"` trigger + Answer Reveal with Explanation + TV Scoreboard every 3 rounds + `/sim` Multi-Screen Simulator.
-- **Phase 2 — Twists, Chat, Audio & Host Superpowers** ✅: Host Final Review gate before Final Podium, Synced Scoreboard & Final Podium views on contestant phones, Post-answer Team/Host Chat (with moderation), 7 Live Avatar Expressions + Player Confetti animations, Double Points, Final Wager, Short-Answer host grading, Manual Score Override (with "Are you sure?" guard), Edit Colors modal, Pause/+15s, and TV-routed Host Soundboard with realistic multi-clap studio applause.
-- **Phase 3 — Theme & Media Studio** ✅: Redesigned 3-Tab Studio modal with Live 16:9 TV Preview, in-place Save / Save as New / + New / Delete / Reset Preset, Export/Import JSON, Slot-First Logo & Contest Background, Per-Question Backgrounds list, and Shared 16:9 Media Picker with Question Number dropdown + Wikimedia Commons search & local upload.
-- **Phase 4 — Master Google Sheet Loader, AI Fact-Checker & Cloud Deploy** ✅: Multi-tab Master Google Sheet (`Themes` tab + selectable Question Deck tabs + `MASTER_SHEET_URL` auto-load), `.xlsx`/`.csv` upload, downloadable Master Starter Template (`.xlsx`), Gemini fact-check review (Q&A + `answer_explanation`), Host PIN security, Room Lock, IP allowlist, and Render.com deployment config.
+- **Phase 2 — Twists, Chat, Audio & Host Superpowers** ✅: Host Final Review gate before Final Podium, Synced Scoreboard & Final Podium views on contestant phones, Post-answer Team/Host Chat (with moderation), 7 Live Avatar Expressions + Player Confetti animations, Double Points, Final Wager (with Host review/override gate), Short-Answer host grading, Manual Score Override (with "Are you sure?" guard), End/Reset/Remove Team controls, Phone Rejoin on refresh, Pause/+15s, and TV-routed Host Soundboard with realistic multi-clap studio applause.
+- **Phase 3 — Theme Studio & Question Editor** ✅: 2-Tab Theme Studio (`Themes` tab only) + dedicated Question Editor modal (Active Question Deck tab — full CRUD, reorder, inline `✨ Verify with AI`), both with Live 16:9 TV Previews, Shared 16:9 Media Picker (Wikimedia Commons search, URL, local upload with Google Drive hosting via Apps Script), and Export/Import JSON.
+- **Phase 4 — Master Google Sheet Loader, AI Fact-Checker, Large Crowd Mode & Deploy** ✅: Multi-tab Master Google Sheet (`Themes` tab + selectable Question Deck tabs + `MASTER_SHEET_URL` auto-load + two-way Apps Script auto-sync), `.xlsx`/`.csv` upload, downloadable Master Starter Template (`.xlsx`), Gemini (`gemini-3.5-flash-lite`) fact-check review, Broadcast 16:9 TV redesign (TV Text Scale `Normal/Large/XL`, synced Photo Intro, Reveal Spotlight), Large Crowd / Town Hall Mode, Host PIN security, Room Lock, IP allowlist, 1-click MacBook & Chromebook launchers, and Render.com deployment config.

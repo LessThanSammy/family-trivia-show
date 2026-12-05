@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { STARTER_THEMES } from '../shared/themes.js';
+import { normalizeFontDisplay, STARTER_THEMES } from '../shared/themes.js';
 import type { ThemeConfig } from '../shared/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -22,7 +22,13 @@ export class ThemeStore {
       const raw = fs.readFileSync(THEMES_FILE, 'utf8');
       const parsed = JSON.parse(raw) as ThemeConfig[];
       for (const t of parsed) {
-        if (t?.id) this.customThemes.set(t.id, { ...t, isCustom: true });
+        if (t?.id) {
+          this.customThemes.set(t.id, {
+            ...t,
+            fontDisplay: normalizeFontDisplay(t.fontDisplay),
+            isCustom: true,
+          });
+        }
       }
     } catch {
       // Ignore corrupt file on first boot
@@ -67,6 +73,7 @@ export class ThemeStore {
     const saved: ThemeConfig = {
       ...theme,
       id: cleanId,
+      fontDisplay: normalizeFontDisplay(theme.fontDisplay),
       isCustom: !STARTER_THEMES[cleanId],
     };
     this.customThemes.set(cleanId, saved);

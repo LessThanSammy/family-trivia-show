@@ -73,6 +73,48 @@ export const STARTER_THEMES: Record<string, ThemeConfig> = {
 
 export const DEFAULT_THEME_ID = 'christmas';
 
+export const DEFAULT_FONT_DISPLAY = "'Fredoka', sans-serif";
+
+/**
+ * Normalizes a CSS `font-family` string coming from Google Sheets or local storage.
+ * Google Sheets strips a leading single quote (`'`) as a text-escape prefix, turning
+ * `'Fredoka', sans-serif` into invalid CSS `Fredoka', sans-serif`.
+ * This repairs unbalanced trailing quotes and normalizes double quotes to single quotes
+ * so Theme Studio's `<select>` options always match cleanly.
+ */
+export function normalizeFontDisplay(raw: unknown): string {
+  const s = String(raw ?? '').trim();
+  if (!s) return DEFAULT_FONT_DISPLAY;
+
+  return s
+    .split(',')
+    .map((part) => {
+      let token = part.trim();
+      if (!token) return '';
+      // Convert double-quoted font names ("Fredoka") to single-quoted ('Fredoka')
+      if (token.startsWith('"') && token.endsWith('"') && token.length >= 2) {
+        token = `'${token.slice(1, -1)}'`;
+      } else if (token.endsWith("'") && !token.startsWith("'")) {
+        // Repair Google Sheets stripped leading single quote: Fredoka' -> 'Fredoka'
+        token = `'${token}`;
+      } else if (token.endsWith('"') && !token.startsWith('"')) {
+        token = `'${token.slice(0, -1)}'`;
+      }
+      return token;
+    })
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
+ * Formats a CSS `font-family` string for writing into Google Sheets / XLSX cells.
+ * Uses double quotes instead of single quotes so Google Sheets never interprets a
+ * leading `'` as a text-escape prefix.
+ */
+export function formatFontForSheet(fontDisplay?: string): string {
+  return normalizeFontDisplay(fontDisplay).replace(/'/g, '"');
+}
+
 // Generate harmonious overflow colors when there are more teams than theme palette colors
 const OVERFLOW_POOL = [
   '#0d9488',

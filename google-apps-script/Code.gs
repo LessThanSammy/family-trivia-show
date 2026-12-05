@@ -67,7 +67,8 @@ function doPost(e) {
           t.bgSurface || '',
           t.accent || '',
           t.accentSecondary || '',
-          t.fontDisplay || '',
+          // Use double quotes so Google Sheets never strips a leading single quote (')
+          String(t.fontDisplay || '').replace(/'/g, '"'),
           t.backgroundStyle || 'warm-studio',
           Array.isArray(t.teamColors) ? t.teamColors.join(',') : '',
         ])
