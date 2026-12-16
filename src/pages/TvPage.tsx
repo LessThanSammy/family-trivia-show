@@ -659,7 +659,7 @@ export const TvPage: React.FC = () => {
           >
             {(() => {
               const dockTeams =
-                state.teams.length <= 8
+                state.teams.length <= 6
                   ? state.teams
                   : [...state.teams]
                       .sort((a, b) => {
@@ -674,7 +674,7 @@ export const TvPage: React.FC = () => {
                         if (subA && subB) return subA.elapsedMs - subB.elapsedMs;
                         return b.score - a.score;
                       })
-                      .slice(0, 8);
+                      .slice(0, 6);
               const overflowCount = state.teams.length - dockTeams.length;
 
               return (
@@ -729,9 +729,9 @@ export const TvPage: React.FC = () => {
                     <div
                       className="tv-podium-pod tv-glass"
                       style={{
+                        flex: '0 0 auto',
                         justifyContent: 'center',
                         borderColor: 'rgba(253, 224, 71, 0.5)',
-                        minWidth: 'auto',
                         padding: '0 14px',
                       }}
                     >
