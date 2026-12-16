@@ -880,11 +880,19 @@ export class GameEngine {
     if (!room) return undefined;
 
     const q = room.questions[room.currentQuestionIndex];
+    const nextQ = room.questions[room.currentQuestionIndex + 1];
     const isLastQuestion = room.currentQuestionIndex >= room.questions.length - 1;
-    const isScoreboardRound =
+    const hasGroupedRounds = room.questions.some(
+      (item, i) => i > 0 && item.round === room.questions[i - 1].round
+    );
+    const isScoreboardRound = Boolean(
       q &&
-      room.settings.scoreboardEveryNRounds > 0 &&
-      q.round % room.settings.scoreboardEveryNRounds === 0;
+        !isLastQuestion &&
+        (hasGroupedRounds
+          ? nextQ && nextQ.round !== q.round
+          : room.settings.scoreboardEveryNRounds > 0 &&
+            q.round % room.settings.scoreboardEveryNRounds === 0)
+    );
 
     if (room.phase === 'reveal' && isLastQuestion) {
       room.phase = 'final_review';

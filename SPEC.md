@@ -33,7 +33,7 @@ Safe to cast to the living room TV (Chromecast, AirPlay, HDMI) with a **locked 1
 - **Unified Contestant Podium Dock & Large Crowd Mode**: Combines the live speed feed and live team mascots into a single compact bottom bar — showing each team's live animal mascot (with expressions & reactions), name, buzz-in speed (`⚡ 2.4s`), and revealed round points (`+1,335`). In **Large Crowd / Town Hall Mode** (10+ teams), the TV automatically caps visible mascots and leaderboard rows cleanly so the 16:9 layout never overflows.
 - **All-Answered Moment**: As soon as the final team submits, the timer freezes automatically with an animated **"All Answers In!"** celebration + chime (with optional auto-reveal toggle).
 - **Answer Reveal & Explanation**: Displays the glowing emerald/gold **correct answer** alongside a compact gold-accented **"Did You Know?"** explanation ribbon, awards base + speed + automatic streak + double-points bonuses, and plays player/host celebration animations (like confetti).
-- **Scoreboard Cadence**: Automatically displays the full animated **TV Scoreboard every 3 rounds** (or anytime the Host clicks "Show Scoreboard").
+- **Scoreboard Cadence**: Automatically displays the full animated **TV Scoreboard** once at the end of each round when questions are grouped into multi-question rounds (`round` = `1,1,1,2,2,2...`), or every 3 questions when each question has its own `round` (`1,2,3,4...`) — and anytime the Host clicks "Show Scoreboard". When more than 6 teams are playing, the scoreboard renders all teams and smoothly auto-scrolls through the full standings.
 - **Suspense Hold → Final Podium**: After the last question's reveal, displays a suspenseful **"Drumroll Please — Finalizing Results..."** screen while Stella completes her **Host Final Review**, then unveils the **Final Podium** when she clicks **Publish Final Podium!**.
 - **Audio Output**: All game-show sound effects and Stella's **Host Soundboard** triggers play directly through the TV speakers.
 
@@ -255,7 +255,7 @@ Every tab other than `Themes` is automatically listed as a selectable Question D
 
 | Column | Example | Notes |
 | --- | --- | --- |
-| `round` | `1` | Groups questions into rounds (scoreboard every 3 rounds) |
+| `round` | `1` | Groups questions into rounds (auto-shows scoreboard at the end of each grouped round, or every 3 questions if numbered 1 per question) |
 | `type` | `multiple_choice` | `multiple_choice`, `true_false`, `short_answer`, `picture_emoji` (parser normalizes spaces/hyphens, e.g. `multiple choice` → `multiple_choice`) |
 | `question` | `Which reindeer has a shiny red nose?` | Displayed on TV & phones |
 | `media` | `🦌🔴✨` or image/GIF URL | Optional emoji clue, photo, or GIF (travels with the question) |

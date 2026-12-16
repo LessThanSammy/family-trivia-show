@@ -274,11 +274,18 @@ export const HostPage: React.FC = () => {
   const hq = state.hostQuestion;
   const timerSec = Math.ceil(state.timerRemainingMs / 1000);
   const isLastQ = state.currentQuestionIndex >= state.totalQuestions - 1;
-  const isScoreboardNext =
+  const nextQ = state.allQuestions[state.currentQuestionIndex + 1];
+  const hasGroupedRounds = state.allQuestions.some(
+    (item, i) => i > 0 && item.round === state.allQuestions[i - 1].round
+  );
+  const isScoreboardNext = Boolean(
     hq &&
-    !isLastQ &&
-    state.settings.scoreboardEveryNRounds > 0 &&
-    hq.round % state.settings.scoreboardEveryNRounds === 0;
+      !isLastQ &&
+      (hasGroupedRounds
+        ? nextQ && nextQ.round !== hq.round
+        : state.settings.scoreboardEveryNRounds > 0 &&
+          hq.round % state.settings.scoreboardEveryNRounds === 0)
+  );
 
   return (
     <ThemeStage theme={theme}>
