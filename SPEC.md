@@ -292,7 +292,7 @@ When a Question Deck is loaded (or when Stella clicks **Run AI Fact-Check**):
 - **Local Multi-Screen Simulator Mode (`/sim`) & 1-Click Launchers**:
   - Built right into the app for development on MacBook: opens a single split-screen view showing the **TV Display**, **Host Controller**, and **2–3 interactive Team Phones** side-by-side — plus a **"Spawn Bot Teams"** button — so you can test the entire experience locally with `pnpm dev`.
   - **1-Click Launchers**: Double-clickable macOS launcher (`Start Trivia Show.command`) and ChromeOS Linux (Chromebook) setup/launch/update scripts (`CHROMEBOOK.md` + `chromebook/`) with live `LAN_IP` QR override.
-- **Cloud Hosting**: Ready to deploy as a single-replica web service on **Render.com** (`render.yaml`, `Dockerfile`, `.env.example`, and `DEPLOY.md` included in the repo). Active room state lives in memory, so cloud deploys must run **1 instance** during live events.
+- **Cloud Hosting**: Deployed and live on **Render.com** at `https://family-trivia-show.onrender.com` (Free tier, single replica; `render.yaml`, `Dockerfile`, `.env.example`, and `DEPLOY.md` included in the repo). Active room state lives in memory, so cloud deploys must stay at **1 instance** during live events. `MASTER_SHEET_URL` is configured (auto-loading `Christmas 2026`, `Family Classics`, `December Trivia`, and `Data Holiday Town Hall`), `ALLOWED_IPS` is left blank for hybrid/remote access, and `SHEET_WEBHOOK_URL` is currently unset on Render (local-only write-back).
 
 ---
 
