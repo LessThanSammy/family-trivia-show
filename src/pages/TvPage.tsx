@@ -22,6 +22,50 @@ export const TvPage: React.FC = () => {
   const [lanIp, setLanIp] = useState<string | null>(null);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const scoreboardListRef = useRef<HTMLDivElement | null>(null);
+
+  const isScoreboardPhase = state?.phase === 'scoreboard' || state?.phase === 'finished';
+  const teamCount = state?.teams.length ?? 0;
+
+  useEffect(() => {
+    const el = scoreboardListRef.current;
+    if (!isScoreboardPhase || !el || teamCount <= 6) return;
+
+    el.scrollTop = 0;
+    let rafId = 0;
+    let lastTs = 0;
+    let pauseUntil = performance.now() + 2500;
+    let direction: 'down' | 'up' = 'down';
+    const speedPxPerSec = 38;
+
+    const step = (ts: number) => {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.1, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      if (maxScroll > 2 && ts >= pauseUntil) {
+        if (direction === 'down') {
+          el.scrollTop = Math.min(maxScroll, el.scrollTop + speedPxPerSec * dt);
+          if (el.scrollTop >= maxScroll - 1) {
+            direction = 'up';
+            pauseUntil = ts + 2500;
+          }
+        } else {
+          // Smoothly return to top faster so #1-#6 come back quickly
+          el.scrollTop = Math.max(0, el.scrollTop - speedPxPerSec * 2.5 * dt);
+          if (el.scrollTop <= 1) {
+            direction = 'down';
+            pauseUntil = ts + 2500;
+          }
+        }
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [isScoreboardPhase, teamCount]);
 
   useEffect(() => {
     return onAudioUnlocked(() => setAudioUnlocked(true));
@@ -592,12 +636,15 @@ export const TvPage: React.FC = () => {
                       textShadow: '0 2px 8px rgba(0,0,0,0.75)',
                     }}
                   >
-                    Showing Top 6 of {state.teams.length} Teams
+                    All {state.teams.length} Teams
                   </div>
                 )}
               </div>
-              <div className="tv-bc-podium-list">
-                {state.teams.slice(0, 6).map((team, idx) => (
+              <div
+                ref={scoreboardListRef}
+                className={`tv-bc-podium-list ${state.teams.length > 6 ? 'scrollable' : ''}`}
+              >
+                {state.teams.map((team, idx) => (
                   <div
                     key={team.id}
                     className={`tv-bc-podium-row tv-glass ${

@@ -1415,6 +1415,17 @@ textarea {
   gap: 1.1vh;
 }
 
+.tv-bc-podium-list.scrollable {
+  max-height: 62vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0.4vh 0.3vw 1.6vh;
+}
+
+.tv-bc-podium-list.scrollable::-webkit-scrollbar {
+  display: none;
+}
+
 .tv-bc-podium-row {
   display: flex;
   align-items: center;
