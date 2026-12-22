@@ -292,7 +292,7 @@ When a Question Deck is loaded (or when Stella clicks **Run AI Fact-Check**):
 - **Local Multi-Screen Simulator Mode (`/sim`) & 1-Click Launchers**:
   - Built right into the app for development on MacBook: opens a single split-screen view showing the **TV Display**, **Host Controller**, and **2–3 interactive Team Phones** side-by-side — plus a **"Spawn Bot Teams"** button — so you can test the entire experience locally with `pnpm dev`.
   - **1-Click Launchers**: Double-clickable macOS launcher (`Start Trivia Show.command`) and ChromeOS Linux (Chromebook) setup/launch/update scripts (`CHROMEBOOK.md` + `chromebook/`) with live `LAN_IP` QR override.
-- **Cloud Hosting**: Deployed and live on **Render.com** at `https://family-trivia-show.onrender.com` (Free tier, single replica; `render.yaml`, `Dockerfile`, `.env.example`, and `DEPLOY.md` included in the repo). Active room state lives in memory, so cloud deploys must stay at **1 instance** during live events. `MASTER_SHEET_URL` is configured (auto-loading `Christmas 2026`, `Family Classics`, `December Trivia`, and `Data Holiday Town Hall`), `ALLOWED_IPS` is left blank for hybrid/remote access, and `SHEET_WEBHOOK_URL` is currently unset on Render (local-only write-back).
+- **Cloud Hosting**: Deployed and live on **Render.com** at `https://trivia.lessthansammy.com` (Cloudflare DNS CNAME → `family-trivia-show.onrender.com`; Free tier, single replica; `render.yaml`, `Dockerfile`, `.env.example`, and `DEPLOY.md` included in the repo). Active room state lives in memory, so cloud deploys must stay at **1 instance** during live events. `MASTER_SHEET_URL` is configured (auto-loading `Christmas 2026`, `Family Classics`, `December Trivia`, and `Data Holiday Town Hall`), `ALLOWED_IPS` is left blank for hybrid/remote access, and `SHEET_WEBHOOK_URL` is currently unset on Render (local-only write-back).
 
 ---
 
@@ -302,3 +302,14 @@ When a Question Deck is loaded (or when Stella clicks **Run AI Fact-Check**):
 - **Phase 2 — Twists, Chat, Audio & Host Superpowers** ✅: Host Final Review gate before Final Podium, Synced Scoreboard & Final Podium views on contestant phones, Post-answer Team/Host Chat (with moderation), 7 Live Avatar Expressions + Player Confetti animations, Double Points, Final Wager (with Host review/override gate), Short-Answer host grading, Manual Score Override (with "Are you sure?" guard), End/Reset/Remove Team controls, Phone Rejoin on refresh, Pause/+15s, and TV-routed Host Soundboard with realistic multi-clap studio applause.
 - **Phase 3 — Theme Studio & Question Editor** ✅: 2-Tab Theme Studio (`Themes` tab only) + dedicated Question Editor modal (Active Question Deck tab — full CRUD, reorder, inline `✨ Verify with AI`), both with Live 16:9 TV Previews, Shared 16:9 Media Picker (Wikimedia Commons search, URL, local upload with Google Drive hosting via Apps Script), and Export/Import JSON.
 - **Phase 4 — Master Google Sheet Loader, AI Fact-Checker, Large Crowd Mode & Deploy** ✅: Multi-tab Master Google Sheet (`Themes` tab + selectable Question Deck tabs + `MASTER_SHEET_URL` auto-load + two-way Apps Script auto-sync), `.xlsx`/`.csv` upload, downloadable Master Starter Template (`.xlsx`), Gemini (`gemini-3.5-flash-lite`) fact-check review, Broadcast 16:9 TV redesign (TV Text Scale `Normal/Large/XL`, synced Photo Intro, Reveal Spotlight), Large Crowd / Town Hall Mode, Host PIN security, Room Lock, IP allowlist, 1-click MacBook & Chromebook launchers, and Render.com deployment config.
+
+---
+
+## 9. Backlog / Next Potential Steps
+
+- **Full Native Cloudflare Migration (Workers + Durable Objects, no container)**: Move off Render.com so the entire app runs natively on Cloudflare under `trivia.lessthansammy.com` with **zero cold starts** on the Cloudflare Free plan:
+  1. **Workers Static Assets**: Serve the built React/Vite SPA directly from Cloudflare's edge.
+  2. **Durable Objects + SQLite Storage**: Run one Durable Object per room code to hold the authoritative `GameEngine` timer, scores, and room state, and persist themes/decks in Durable Object SQLite (replacing `data/themes.json` and `data/decks.json`).
+  3. **Native WebSockets**: Swap Socket.IO for a thin WebSocket JSON wrapper (using Durable Object WebSocket Hibernation) so `GameEngine` and the React clients require minimal changes.
+  4. **Worker API Routes**: Port the Express endpoints in `server/index.ts` (Master Google Sheet fetch, `.xlsx`/`.csv` parsing, Wikimedia Commons search, Gemini AI fact-check, Apps Script write-back) into the Worker.
+  5. **Custom Domain Cutover**: Bind `trivia.lessthansammy.com` directly as a Cloudflare Worker Custom Domain (replacing the Render CNAME) and keep local MacBook/Chromebook dev scripts working alongside `cf dev`.

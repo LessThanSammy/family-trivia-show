@@ -6,7 +6,7 @@ Read this file together with `SPEC.md` and `README.md` at the start of every ses
 - **Product Manager & Host**: Stella (12, 7th grade — keep UI/UX intuitive, visual, and fun).
 - **Engineering Lead**: Dad (Data Engineering lead, MacBook user — peer-to-peer technical clarity).
 - **GitHub Repo**: `LessThanSammy/family-trivia-show` (Private, `main` branch).
-- **Live Production URL (Render.com)**: `https://family-trivia-show.onrender.com` (Free tier, single instance; `MASTER_SHEET_URL` configured, `ALLOWED_IPS` blank for open remote/cellular access, `SHEET_WEBHOOK_URL` not yet set on Render).
+- **Live Production URL (Render.com + Cloudflare DNS)**: `https://trivia.lessthansammy.com` (CNAME → `family-trivia-show.onrender.com`; Free tier, single instance; `MASTER_SHEET_URL` configured, `ALLOWED_IPS` blank for open remote/cellular access, `SHEET_WEBHOOK_URL` not yet set on Render).
 - **User's Local MacBook Path**: `~/Projects/family-trivia-show` (not inside a Google Drive-synced folder).
 
 ## Google Drive Organization & IDs

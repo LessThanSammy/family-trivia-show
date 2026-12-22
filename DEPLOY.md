@@ -1,6 +1,6 @@
 # Deploying `family-trivia-show` to the Cloud (Render.com)
 
-> **Live Production URL**: `https://family-trivia-show.onrender.com` (currently running on Render Free Tier, single instance, with `MASTER_SHEET_URL` configured and `ALLOWED_IPS` blank for open remote/cellular access).
+> **Live Production URL**: `https://trivia.lessthansammy.com` (Cloudflare DNS CNAME → `family-trivia-show.onrender.com`, running on Render Free Tier, single instance, with `MASTER_SHEET_URL` configured and `ALLOWED_IPS` blank for open remote/cellular access).
 
 Because `family-trivia-show` runs as a single Node.js + Socket.IO server serving both the React app and real-time WebSockets, deployment takes ~3 minutes and supports **both in-room and remote participants** simultaneously.
 
